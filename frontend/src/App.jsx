@@ -9,6 +9,9 @@ import Profile from './pages/Profile';
 import ForgotPassword from './pages/ForgotPassword';
 import ResetPassword from './pages/ResetPassword';
 import './index.css';
+import Explore from './pages/Explore';
+import AdminRoute from './routes/AdminRoute';
+import AdminDashboard from './pages/AdminDashboard';
 
 function App() {
   return (
@@ -24,10 +27,16 @@ function App() {
 
           {/* Protected Routes */}
           <Route element={<ProtectedRoute />}>
+            <Route path="/explore" element={<Explore />} />
             <Route path="/dashboard" element={<Feed />} />
             <Route path="/create" element={<PostUpload />} />
             <Route path="/profile" element={<Profile />} />
             <Route path="/profile/:id" element={<Profile />} />
+          </Route>
+
+          {/* Admin Only Routes */}
+          <Route element={<AdminRoute />}>
+            <Route path="/admin" element={<AdminDashboard />} />
           </Route>
 
           {/* Default redirect */}

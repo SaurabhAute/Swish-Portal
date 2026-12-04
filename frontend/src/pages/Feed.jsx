@@ -87,11 +87,29 @@ const Feed = () => {
           <span className="nav-badge">v1.0</span>
         </div>
 
-        <nav className="nav-links">
-          <Link to="/dashboard" className="nav-item nav-item-active">Feed</Link>
-          <Link to="/create" className="nav-item">Create</Link>
-          <Link to="/profile" className="nav-item">Profile</Link>
-        </nav>
+       <nav className="nav-links">
+  <Link to="/dashboard" className="nav-item nav-item-active">
+    Feed
+  </Link>
+
+  <Link to="/explore" className="nav-item">
+    Explore
+  </Link>
+
+  <Link to="/create" className="nav-item">
+    Create
+  </Link>
+
+  <Link to="/profile" className="nav-item">
+    Profile
+  </Link>
+
+  {user?.role === 'admin' && (
+  <Link to="/admin" className="nav-item">
+    Admin Dashboard
+  </Link>
+)}
+</nav>
 
         <div className="nav-user-actions">
           <Link to="/profile" className="nav-user-info" style={{ textDecoration: 'none' }}>
