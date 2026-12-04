@@ -216,3 +216,78 @@ export const getFollowing = async (userId, params = {}) => {
 };
 
 export default api;
+
+// Explore API
+export const exploreService = {
+  getTrendingPosts: async (params = {}) => {
+    const response = await api.get('/explore/trending', { params });
+    return response.data;
+  },
+
+  getSuggestedUsers: async (params = {}) => {
+    const response = await api.get('/explore/users', { params });
+    return response.data;
+  },
+};
+
+export const adminService = {
+  // Get dashboard statistics
+  getStats: async () => {
+    const response = await api.get('/admin/stats');
+    return response.data;
+  },
+
+  // Get all reports, optionally filtered by status
+  getReports: async (status) => {
+    const response = await api.get('/admin/reports', {
+      params: status ? { status } : {},
+    });
+    return response.data;
+  },
+
+  // Remove a post
+  removePost: async (postId) => {
+    const response = await api.patch(
+      `/admin/posts/${postId}/remove`
+    );
+    return response.data;
+  },
+
+  // Update report status
+  updateReportStatus: async (reportId, status) => {
+    const response = await api.patch(
+      `/admin/reports/${reportId}/status`,
+      { status }
+    );
+    return response.data;
+  },
+
+    // Get all users for admin management
+  getUsers: async (params = {}) => {
+    const response = await api.get('/admin/users', { params });
+    return response.data;
+  },
+
+  // Disable or reactivate a user
+  updateUserStatus: async (userId, isDisabled) => {
+    const response = await api.patch(
+      `/admin/users/${userId}/status`,
+      { isDisabled }
+    );
+    return response.data;
+  },
+};
+
+export const reportService = {
+  // Submit a report for a post
+  createReport: async (postId, reason, description = '') => {
+    const response = await api.post('/reports', {
+      postId,
+      reason,
+      description,
+    });
+
+    return response.data;
+  },
+};
+

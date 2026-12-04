@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { toggleLike } from '../services/api';
+import { toggleLike, reportService } from '../services/api';
 import CommentSection from './CommentSection';
 
 /**
@@ -19,6 +19,15 @@ const PostCard = ({ post, onDelete }) => {
   const { user } = useAuth();
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [deleting, setDeleting] = useState(false);
+
+  // Report post state
+const [showReportForm, setShowReportForm] = useState(false);
+const [reportReason, setReportReason] = useState('Spam');
+const [reportDescription, setReportDescription] = useState('');
+const [reportLoading, setReportLoading] = useState(false);
+const [reportMessage, setReportMessage] = useState('');
+const [reportError, setReportError] = useState('');
+const [hasReported, setHasReported] = useState(false);
 
   // Likes state (Person 3 - FR-05, AC-03)
   const [optimisticLike, setOptimisticLike] = useState(null);
@@ -57,6 +66,42 @@ const PostCard = ({ post, onDelete }) => {
       setLikeLoading(false);
     }
   };
+
+    const handleReport = async (e) => {
+  e.preventDefault();
+
+  if (reportLoading || hasReported) return;
+
+  setReportLoading(true);
+  setReportError('');
+  setReportMessage('');
+
+  try {
+    const response = await reportService.createReport(
+      post._id,
+      reportReason,
+      reportDescription
+    );
+
+    setHasReported(true);
+    setShowReportForm(false);
+    setReportDescription('');
+    setReportMessage(
+      response.message || 'Post reported successfully.'
+    );
+  } catch (err) {
+    const message =
+      err.response?.data?.message || 'Failed to report post.';
+
+    setReportError(message);
+
+    if (err.response?.status === 409) {
+      setHasReported(true);
+    }
+  } finally {
+    setReportLoading(false);
+  }
+};
 
   const currentUserId = user?._id || user?.id;
   const postAuthorId = post.author?.id || post.authorId;
@@ -163,6 +208,110 @@ const PostCard = ({ post, onDelete }) => {
             <span>⚠️ {likeError}</span>
           </div>
         )}
+        {/* Report Post Section */}
+{!isOwner && (
+  <div style={{ padding: '10px 16px' }}>
+    {!hasReported && !showReportForm && (
+      <button
+        type="button"
+        onClick={() => {
+          setReportError('');
+          setReportMessage('');
+          setShowReportForm(true);
+        }}
+        className="btn-outline-sm"
+      >
+        Report Post
+      </button>
+    )}
+
+    {showReportForm && (
+      <form onSubmit={handleReport}>
+        <h4>Report this post</h4>
+
+        <label htmlFor={`report-reason-${post._id}`}>
+          Reason
+        </label>
+
+        <select
+          id={`report-reason-${post._id}`}
+          value={reportReason}
+          onChange={(e) => setReportReason(e.target.value)}
+          required
+          style={{
+            display: 'block',
+            width: '100%',
+            padding: '10px',
+            margin: '8px 0',
+          }}
+        >
+          <option value="Spam">Spam</option>
+          <option value="Harassment">Harassment</option>
+          <option value="Inappropriate content">
+            Inappropriate content
+          </option>
+          <option value="False information">
+            False information
+          </option>
+          <option value="Other">Other</option>
+        </select>
+
+        <label htmlFor={`report-description-${post._id}`}>
+          Additional details (optional)
+        </label>
+
+        <textarea
+          id={`report-description-${post._id}`}
+          value={reportDescription}
+          onChange={(e) => setReportDescription(e.target.value)}
+          maxLength={500}
+          placeholder="Explain why you are reporting this post..."
+          rows={3}
+          style={{
+            display: 'block',
+            width: '100%',
+            padding: '10px',
+            margin: '8px 0',
+            resize: 'vertical',
+          }}
+        />
+
+        <button
+          type="submit"
+          disabled={reportLoading}
+          className="btn-danger-sm"
+        >
+          {reportLoading ? 'Submitting...' : 'Submit Report'}
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setShowReportForm(false)}
+          className="btn-outline-sm"
+          style={{ marginLeft: '8px' }}
+        >
+          Cancel
+        </button>
+      </form>
+    )}
+
+    {reportMessage && (
+      <p style={{ color: 'green' }} role="status">
+        {reportMessage}
+      </p>
+    )}
+
+    {reportError && (
+      <p style={{ color: 'red' }} role="alert">
+        {reportError}
+      </p>
+    )}
+
+    {hasReported && !reportMessage && (
+      <p>You've already reported this post.</p>
+    )}
+  </div>
+)}
         <button
           type="button"
           onClick={handleLike}

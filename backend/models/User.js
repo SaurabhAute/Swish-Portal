@@ -20,6 +20,10 @@ const userSchema = new mongoose.Schema(
       enum: ['user', 'admin', 'moderator'],
       default: 'user',
     },
+    isDisabled: {
+      type: Boolean,
+      default: false,
+    },
     profile: {
       firstName: { type: String, trim: true, default: '' },
       lastName: { type: String, trim: true, default: '' },

@@ -22,10 +22,18 @@ const verifyToken = async (req, res, next) => {
     req.user = await User.findById(decoded.id).select('-passwordHash');
 
     if (!req.user) {
-      return res.status(401).json({ message: 'Not authorized, user not found' });
-    }
+  return res.status(401).json({ message: 'Not authorized, user not found' });
+}
 
-    next();
+// Prevent disabled users from accessing protected routes
+if (req.user.isDisabled) {
+  return res.status(403).json({
+    message: 'Your account has been disabled. Please contact the administrator.',
+  });
+}
+
+next();
+
   } catch (error) {
     console.error('Token verification failed:', error.message);
     return res.status(401).json({ message: 'Not authorized, token invalid' });

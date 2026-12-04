@@ -27,9 +27,9 @@ const register = async (req, res) => {
       return res.status(400).json({ message: 'Password must be at least 6 characters' });
     }
 
-    // Validate role
-    const validRoles = ['user', 'admin'];
-    const userRole = validRoles.includes(role) ? role : 'user';
+  // Public registration must always create a normal user.
+  // Admin roles must be assigned separately by an authorized administrator.
+    const userRole = 'user';
 
     // Create user (passwordHash is hashed automatically via pre-save hook)
     const user = await User.create({
@@ -79,6 +79,13 @@ const login = async (req, res) => {
     if (!isMatch) {
       return res.status(401).json({ message: 'Invalid email or password' });
     }
+
+    // Prevent disabled users from logging in
+if (user.isDisabled) {
+  return res.status(403).json({
+    message: 'Your account has been disabled. Please contact the administrator.',
+  });
+}
 
     // Generate token
     const token = generateToken(user._id, user.role);
