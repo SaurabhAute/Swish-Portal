@@ -35,25 +35,17 @@ function createMockRes() {
   };
 }
 
-function matchRouteParams(routePath, actualPath) {
-  const routeParts = routePath.split('/').filter(Boolean);
-  const actualParts = actualPath.split('/').filter(Boolean);
-
-  if (routeParts.length !== actualParts.length) return null;
-
-  const params = {};
-  for (let i = 0; i < routeParts.length; i++) {
-    if (routeParts[i].startsWith(':')) {
-      params[routeParts[i].slice(1)] = decodeURIComponent(actualParts[i]);
-    } else if (routeParts[i] !== actualParts[i]) {
-      return null;
-    }
-  }
-
-  return params;
+function mockUser(id = new mongoose.Types.ObjectId()) {
+  return {
+    _id: id,
+    id: id.toString(),
+  };
 }
 
-function dispatch(router, { method = 'GET', url = '/', headers = {}, body = {}, user = null }) {
+function dispatch(
+  router,
+  { method = 'GET', url = '/', headers = {}, body = {}, user = null } = {}
+) {
   return new Promise((resolve) => {
     let settled = false;
 
@@ -64,10 +56,7 @@ function dispatch(router, { method = 'GET', url = '/', headers = {}, body = {}, 
       }
     };
 
-    const queryIndex = url.indexOf('?');
-    const pathPart = queryIndex >= 0 ? url.slice(0, queryIndex) : url;
-    const queryString = queryIndex >= 0 ? url.slice(queryIndex + 1) : '';
-
+    const [pathPart, queryString = ''] = url.split('?');
     const normalizedHeaders = Object.fromEntries(
       Object.entries(headers).map(([key, value]) => [
         key.toLowerCase(),
@@ -92,19 +81,6 @@ function dispatch(router, { method = 'GET', url = '/', headers = {}, body = {}, 
       user,
       params: {},
     };
-
-    if (Array.isArray(router.stack)) {
-      for (const layer of router.stack) {
-        if (layer.route && layer.route.methods[req.method.toLowerCase()]) {
-          const matched = matchRouteParams(layer.route.path, pathPart);
-
-          if (matched) {
-            req.params = matched;
-            break;
-          }
-        }
-      }
-    }
 
     const res = createMockRes();
     const originalJson = res.json.bind(res);
@@ -152,6 +128,7 @@ async function withMocks(patches, test) {
   const backups = patches.map(([target, property]) => ({
     target,
     property,
+    hadOwn: Object.prototype.hasOwnProperty.call(target, property),
     original: target[property],
   }));
 
@@ -162,8 +139,13 @@ async function withMocks(patches, test) {
   try {
     return await test();
   } finally {
-    for (const { target, property, original } of backups) {
-      target[property] = original;
+    for (let i = backups.length - 1; i >= 0; i--) {
+      const { target, property, hadOwn, original } = backups[i];
+      if (hadOwn) {
+        target[property] = original;
+      } else {
+        delete target[property];
+      }
     }
   }
 }
@@ -185,6 +167,7 @@ async function runTests() {
       passed++;
     } catch (error) {
       console.error(`❌ [FAIL] ${name}: ${error.message}`);
+      throw error;
     }
   }
 
@@ -242,9 +225,7 @@ async function runTests() {
 
       assert.ok(
         indexes.some(
-          ([index]) =>
-            index.recipient === 1 &&
-            index.createdAt === -1
+          ([index]) => index.recipient === 1 && index.createdAt === -1
         ),
         'Expected compound index on { recipient: 1, createdAt: -1 }'
       );
@@ -325,10 +306,7 @@ async function runTests() {
         async () => {
           const request = {
             params: { id: postId.toString() },
-            user: {
-              _id: likerId,
-              id: likerId.toString(),
-            },
+            user: mockUser(likerId),
           };
 
           const response = createMockRes();
@@ -415,10 +393,7 @@ async function runTests() {
           const request = {
             params: { postId: postId.toString() },
             body: { text: 'Nice shot!' },
-            user: {
-              _id: commenterId,
-              id: commenterId.toString(),
-            },
+            user: mockUser(commenterId),
           };
 
           const response = createMockRes();
@@ -485,10 +460,7 @@ async function runTests() {
         async () => {
           const request = {
             params: { id: targetId.toString() },
-            user: {
-              _id: followerId,
-              id: followerId.toString(),
-            },
+            user: mockUser(followerId),
           };
 
           const response = createMockRes();
@@ -560,10 +532,7 @@ async function runTests() {
         async () => {
           const request = {
             query: { limit: '10', page: '1' },
-            user: {
-              _id: userId,
-              id: userId.toString(),
-            },
+            user: mockUser(userId),
           };
 
           const response = createMockRes();
@@ -572,10 +541,7 @@ async function runTests() {
 
           assert.strictEqual(response.statusCode, 200);
           assert.strictEqual(response.body.unreadCount, 1);
-          assert.strictEqual(
-            response.body.notifications.length,
-            1
-          );
+          assert.strictEqual(response.body.notifications.length, 1);
           assert.strictEqual(
             response.body.notifications[0].message,
             'Jane Doe liked your post'
@@ -601,10 +567,7 @@ async function runTests() {
       await markAsRead(
         {
           params: { id: 'not-a-valid-id' },
-          user: {
-            _id: ownerId,
-            id: ownerId.toString(),
-          },
+          user: mockUser(ownerId),
         },
         invalidResponse
       );
@@ -625,10 +588,7 @@ async function runTests() {
           await markAsRead(
             {
               params: { id: notificationId.toString() },
-              user: {
-                _id: ownerId,
-                id: ownerId.toString(),
-              },
+              user: mockUser(ownerId),
             },
             missingResponse
           );
@@ -660,10 +620,7 @@ async function runTests() {
           await markAsRead(
             {
               params: { id: notificationId.toString() },
-              user: {
-                _id: otherId,
-                id: otherId.toString(),
-              },
+              user: mockUser(otherId),
             },
             forbiddenResponse
           );
@@ -680,19 +637,13 @@ async function runTests() {
           await markAsRead(
             {
               params: { id: notificationId.toString() },
-              user: {
-                _id: ownerId,
-                id: ownerId.toString(),
-              },
+              user: mockUser(ownerId),
             },
             ownerResponse
           );
 
           assert.strictEqual(ownerResponse.statusCode, 200);
-          assert.strictEqual(
-            ownerResponse.body.notification.isRead,
-            true
-          );
+          assert.strictEqual(ownerResponse.body.notification.isRead, true);
         }
       );
     }
@@ -723,10 +674,7 @@ async function runTests() {
 
           await markAllAsRead(
             {
-              user: {
-                _id: userId,
-                id: userId.toString(),
-              },
+              user: mockUser(userId),
             },
             response
           );
@@ -750,10 +698,6 @@ async function runTests() {
   console.log('====================================================');
   console.log(`Results: ${passed}/${total} test suites passed`);
   console.log('====================================================');
-
-  if (passed !== total) {
-    process.exit(1);
-  }
 }
 
 runTests().catch((error) => {
