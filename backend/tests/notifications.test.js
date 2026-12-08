@@ -16,46 +16,87 @@ const { toggleLike } = require('../controllers/postController');
 const { addComment } = require('../controllers/commentController');
 const { followUser } = require('../controllers/followController');
 
+function createMockRes() {
+  return {
+    statusCode: 200,
+    body: null,
+    status(code) {
+      this.statusCode = code;
+      return this;
+    },
+    json(data) {
+      this.body = data;
+      return this;
+    },
+    send(data) {
+      this.body = data;
+      return this;
+    },
+  };
+}
+
 function dispatch(router, { method = 'GET', url = '/', headers = {}, body = {}, user = null }) {
   return new Promise((resolve) => {
-    let statusCode = 200;
+    const queryIndex = url.indexOf('?');
+    const pathPart = queryIndex >= 0 ? url.slice(0, queryIndex) : url;
+    const queryString = queryIndex >= 0 ? url.slice(queryIndex + 1) : '';
+
     const req = {
       method,
       url,
       originalUrl: url,
-      path: url.split('?')[0],
+      path: pathPart,
       headers: { ...headers },
-      query: Object.fromEntries(new URLSearchParams(url.includes('?') ? url.split('?')[1] : '')),
+      query: Object.fromEntries(new URLSearchParams(queryString)),
       body,
       user,
       params: {},
     };
 
-    const res = {
-      statusCode: 200,
-      status(code) {
-        statusCode = code;
-        this.statusCode = code;
-        return this;
-      },
-      json(data) {
-        resolve({ status: statusCode, body: data });
-        return this;
-      },
-      send(data) {
-        resolve({ status: statusCode, body: data });
-        return this;
-      },
+    const res = createMockRes();
+
+    const finish = (status, payload) => {
+      resolve({ status, body: payload });
+    };
+
+    const origJson = res.json.bind(res);
+    const origSend = res.send.bind(res);
+
+    res.json = (data) => {
+      origJson(data);
+      finish(res.statusCode, data);
+      return res;
+    };
+
+    res.send = (data) => {
+      origSend(data);
+      finish(res.statusCode, data);
+      return res;
     };
 
     router(req, res, (err) => {
       if (err) {
-        resolve({ status: 500, body: { message: err.message } });
+        finish(err.statusCode || 500, { message: err.message });
       } else {
-        resolve({ status: 404, body: { message: 'Route not handled' } });
+        finish(404, { message: 'Route not handled' });
       }
     });
   });
+}
+
+// Creates a chainable query mock that resolves to `rows` when awaited or `.exec()`'d
+function createQueryMock(rows) {
+  const query = {
+    sort: () => query,
+    skip: () => query,
+    limit: () => query,
+    populate: () => query,
+    select: () => query,
+    lean: () => query,
+    exec: () => Promise.resolve(rows),
+    then: (resolve, reject) => Promise.resolve(rows).then(resolve, reject),
+  };
+  return query;
 }
 
 async function runTests() {
@@ -66,30 +107,19 @@ async function runTests() {
   let passed = 0;
   let total = 0;
 
-  function test(name, fn) {
-    total++;
-    try {
-      fn();
-      console.log(`✅ [PASS] ${name}`);
-      passed++;
-    } catch (err) {
-      console.error(`❌ [FAIL] ${name}:`, err.message);
-    }
-  }
-
-  async function testAsync(name, fn) {
+  async function runCase(name, fn) {
     total++;
     try {
       await fn();
       console.log(`✅ [PASS] ${name}`);
       passed++;
     } catch (err) {
-      console.error(`❌ [FAIL] ${name}:`, err.message);
+      console.error(`❌ [FAIL] ${name}: ${err.message}`);
     }
   }
 
   // 1. Auth guards
-  await testAsync('All /api/notifications routes reject unauthenticated requests with 401', async () => {
+  await runCase('All /api/notifications routes reject unauthenticated requests with 401', async () => {
     const getRes = await dispatch(notificationRoutes, { method: 'GET', url: '/' });
     const readAllRes = await dispatch(notificationRoutes, { method: 'PATCH', url: '/read-all' });
     const readOneRes = await dispatch(notificationRoutes, {
@@ -103,15 +133,11 @@ async function runTests() {
   });
 
   // 2. Schema validation
-  test('Notification schema contains required fields, enum types, defaults, and indexes', () => {
+  await runCase('Notification schema contains required fields, defaults, and indexes', () => {
     const paths = Notification.schema.paths;
-    assert.ok(paths.recipient, 'Schema must have recipient');
-    assert.ok(paths.sender, 'Schema must have sender');
-    assert.ok(paths.type, 'Schema must have type');
-    assert.ok(paths.post, 'Schema must have post');
-    assert.ok(paths.comment, 'Schema must have comment');
-    assert.ok(paths.isRead, 'Schema must have isRead');
-    assert.ok(paths.createdAt, 'Schema must have createdAt');
+    for (const field of ['recipient', 'sender', 'type', 'post', 'comment', 'isRead', 'createdAt']) {
+      assert.ok(paths[field], `Schema must have ${field}`);
+    }
 
     const doc = new Notification({
       recipient: new mongoose.Types.ObjectId(),
@@ -122,11 +148,14 @@ async function runTests() {
     assert.strictEqual(doc.isRead, false);
 
     const indexes = Notification.schema.indexes();
-    assert.ok(indexes.some(([idx]) => idx.recipient === 1 && idx.createdAt === -1));
+    assert.ok(
+      indexes.some(([idx]) => idx.recipient === 1 && idx.createdAt === -1),
+      'Expected compound index on { recipient: 1, createdAt: -1 }'
+    );
   });
 
   // 3. Self-notification skipped
-  await testAsync('createNotification skips self-notifications when recipient equals sender', async () => {
+  await runCase('createNotification skips self-notifications when recipient equals sender', async () => {
     const userId = new mongoose.Types.ObjectId();
     let created = false;
     const originalCreate = Notification.create;
@@ -150,7 +179,7 @@ async function runTests() {
   });
 
   // 4. Like triggers notification for another user's post
-  await testAsync('toggleLike creates a like notification for post author', async () => {
+  await runCase('toggleLike creates a like notification for post author', async () => {
     const authorId = new mongoose.Types.ObjectId();
     const likerId = new mongoose.Types.ObjectId();
     const postId = new mongoose.Types.ObjectId();
@@ -168,12 +197,14 @@ async function runTests() {
     };
 
     try {
-      const req = { params: { id: postId.toString() }, user: { _id: likerId, id: likerId.toString() } };
-      let status = 0;
-      const res = { status(c) { status = c; return this; }, json() { return this; } };
+      const req = {
+        params: { id: postId.toString() },
+        user: { _id: likerId, id: likerId.toString() },
+      };
+      const res = createMockRes();
       await toggleLike(req, res);
 
-      assert.strictEqual(status, 200);
+      assert.strictEqual(res.statusCode, 200);
       assert.ok(notifPayload, 'Notification should be created on like');
       assert.strictEqual(notifPayload.type, 'like');
       assert.strictEqual(notifPayload.recipient.toString(), authorId.toString());
@@ -186,7 +217,7 @@ async function runTests() {
   });
 
   // 5. Comment triggers notification
-  await testAsync('addComment creates a comment notification for post author', async () => {
+  await runCase('addComment creates a comment notification for post author', async () => {
     const authorId = new mongoose.Types.ObjectId();
     const commenterId = new mongoose.Types.ObjectId();
     const postId = new mongoose.Types.ObjectId();
@@ -207,7 +238,9 @@ async function runTests() {
       text: doc.text,
       isRemoved: false,
       createdAt: new Date(),
-      populate: async function () { return this; },
+      populate: async function () {
+        return this;
+      },
     });
     Notification.create = async (doc) => {
       notifPayload = doc;
@@ -220,11 +253,10 @@ async function runTests() {
         body: { text: 'Nice shot!' },
         user: { _id: commenterId, id: commenterId.toString() },
       };
-      let status = 0;
-      const res = { status(c) { status = c; return this; }, json() { return this; } };
+      const res = createMockRes();
       await addComment(req, res);
 
-      assert.strictEqual(status, 201);
+      assert.strictEqual(res.statusCode, 201);
       assert.ok(notifPayload, 'Notification should be created on comment');
       assert.strictEqual(notifPayload.type, 'comment');
       assert.strictEqual(notifPayload.recipient.toString(), authorId.toString());
@@ -238,7 +270,7 @@ async function runTests() {
   });
 
   // 6. Follow triggers notification
-  await testAsync('followUser creates a follow notification for target user', async () => {
+  await runCase('followUser creates a follow notification for target user', async () => {
     const targetId = new mongoose.Types.ObjectId();
     const followerId = new mongoose.Types.ObjectId();
 
@@ -257,12 +289,14 @@ async function runTests() {
     };
 
     try {
-      const req = { params: { id: targetId.toString() }, user: { _id: followerId, id: followerId.toString() } };
-      let status = 0;
-      const res = { status(c) { status = c; return this; }, json() { return this; } };
+      const req = {
+        params: { id: targetId.toString() },
+        user: { _id: followerId, id: followerId.toString() },
+      };
+      const res = createMockRes();
       await followUser(req, res);
 
-      assert.strictEqual(status, 200);
+      assert.strictEqual(res.statusCode, 200);
       assert.ok(notifPayload, 'Notification should be created on follow');
       assert.strictEqual(notifPayload.type, 'follow');
       assert.strictEqual(notifPayload.recipient.toString(), targetId.toString());
@@ -276,7 +310,7 @@ async function runTests() {
   });
 
   // 7. GET /api/notifications returns sanitized notifications & unreadCount
-  await testAsync('GET /api/notifications returns formatted notifications and unreadCount without private fields', async () => {
+  await runCase('GET /api/notifications returns formatted notifications and unreadCount without private fields', async () => {
     const userId = new mongoose.Types.ObjectId();
     const senderId = new mongoose.Types.ObjectId();
     const notifId = new mongoose.Types.ObjectId();
@@ -298,31 +332,22 @@ async function runTests() {
     const originalFind = Notification.find;
     const originalCount = Notification.countDocuments;
 
-    Notification.find = () => ({
-      sort: () => ({
-        skip: () => ({
-          limit: () => ({
-            populate: () => ({
-              populate: () => Promise.resolve([sampleNotif]),
-            }),
-          }),
-        }),
-      }),
-    });
-    Notification.countDocuments = async (query) => (query.isRead === false ? 1 : 1);
+    Notification.find = () => createQueryMock([sampleNotif]);
+    Notification.countDocuments = async (query) => (query && query.isRead === false ? 1 : 1);
 
     try {
-      const req = { query: { limit: '10', page: '1' }, user: { _id: userId, id: userId.toString() } };
-      let status = 0;
-      let body = null;
-      const res = { status(c) { status = c; return this; }, json(d) { body = d; return this; } };
+      const req = {
+        query: { limit: '10', page: '1' },
+        user: { _id: userId, id: userId.toString() },
+      };
+      const res = createMockRes();
 
       await getNotifications(req, res);
-      assert.strictEqual(status, 200);
-      assert.strictEqual(body.unreadCount, 1);
-      assert.strictEqual(body.notifications.length, 1);
-      assert.strictEqual(body.notifications[0].message, 'Jane Doe liked your post');
-      assert.strictEqual(body.notifications[0].sender.email, undefined);
+      assert.strictEqual(res.statusCode, 200);
+      assert.strictEqual(res.body.unreadCount, 1);
+      assert.strictEqual(res.body.notifications.length, 1);
+      assert.strictEqual(res.body.notifications[0].message, 'Jane Doe liked your post');
+      assert.strictEqual(res.body.notifications[0].sender.email, undefined);
     } finally {
       Notification.find = originalFind;
       Notification.countDocuments = originalCount;
@@ -330,7 +355,7 @@ async function runTests() {
   });
 
   // 8. PATCH /api/notifications/:id/read ownership & validation
-  await testAsync('PATCH /api/notifications/:id/read rejects another user with 403 and allows owner', async () => {
+  await runCase('PATCH /api/notifications/:id/read rejects another user with 403 and allows owner', async () => {
     const ownerId = new mongoose.Types.ObjectId();
     const otherId = new mongoose.Types.ObjectId();
     const notifId = new mongoose.Types.ObjectId();
@@ -340,38 +365,36 @@ async function runTests() {
       _id: notifId,
       recipient: ownerId,
       isRead: false,
-      save: async function () { return this; },
+      save: async function () {
+        return this;
+      },
     };
     Notification.findById = async () => mockNotif;
 
     try {
-      // Other user -> 403
-      let status1 = 0;
-      let body1 = null;
+      const res1 = createMockRes();
       await markAsRead(
         { params: { id: notifId.toString() }, user: { _id: otherId, id: otherId.toString() } },
-        { status(c) { status1 = c; return this; }, json(d) { body1 = d; return this; } }
+        res1
       );
-      assert.strictEqual(status1, 403);
-      assert.strictEqual(body1.message, 'You can only modify your own notifications');
+      assert.strictEqual(res1.statusCode, 403);
+      assert.strictEqual(res1.body.message, 'You can only modify your own notifications');
       assert.strictEqual(mockNotif.isRead, false);
 
-      // Owner -> 200
-      let status2 = 0;
-      let body2 = null;
+      const res2 = createMockRes();
       await markAsRead(
         { params: { id: notifId.toString() }, user: { _id: ownerId, id: ownerId.toString() } },
-        { status(c) { status2 = c; return this; }, json(d) { body2 = d; return this; } }
+        res2
       );
-      assert.strictEqual(status2, 200);
-      assert.strictEqual(body2.notification.isRead, true);
+      assert.strictEqual(res2.statusCode, 200);
+      assert.strictEqual(res2.body.notification.isRead, true);
     } finally {
       Notification.findById = originalFindById;
     }
   });
 
   // 9. PATCH /api/notifications/read-all
-  await testAsync('PATCH /api/notifications/read-all marks current user unread notifications as read', async () => {
+  await runCase('PATCH /api/notifications/read-all marks current user unread notifications as read', async () => {
     const userId = new mongoose.Types.ObjectId();
     const originalUpdateMany = Notification.updateMany;
     let capturedFilter = null;
@@ -382,16 +405,15 @@ async function runTests() {
     };
 
     try {
-      let status = 0;
-      let body = null;
+      const res = createMockRes();
       await markAllAsRead(
         { user: { _id: userId, id: userId.toString() } },
-        { status(c) { status = c; return this; }, json(d) { body = d; return this; } }
+        res
       );
-      assert.strictEqual(status, 200);
+      assert.strictEqual(res.statusCode, 200);
       assert.strictEqual(capturedFilter.recipient.toString(), userId.toString());
       assert.strictEqual(capturedFilter.isRead, false);
-      assert.strictEqual(body.modifiedCount, 3);
+      assert.strictEqual(res.body.modifiedCount, 3);
     } finally {
       Notification.updateMany = originalUpdateMany;
     }
@@ -406,4 +428,7 @@ async function runTests() {
   }
 }
 
-runTests();
+runTests().catch((err) => {
+  console.error('Fatal test runner error:', err);
+  process.exit(1);
+});
