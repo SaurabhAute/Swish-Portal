@@ -35,56 +35,96 @@ function createMockRes() {
   };
 }
 
+function matchRouteParams(routePath, actualPath) {
+  const routeParts = routePath.split('/').filter(Boolean);
+  const actualParts = actualPath.split('/').filter(Boolean);
+  if (routeParts.length !== actualParts.length) return null;
+
+  const params = {};
+  for (let i = 0; i < routeParts.length; i++) {
+    if (routeParts[i].startsWith(':')) {
+      params[routeParts[i].slice(1)] = decodeURIComponent(actualParts[i]);
+    } else if (routeParts[i] !== actualParts[i]) {
+      return null;
+    }
+  }
+  return params;
+}
+
 function dispatch(router, { method = 'GET', url = '/', headers = {}, body = {}, user = null }) {
   return new Promise((resolve) => {
+    let settled = false;
+    const done = (status, payload) => {
+      if (!settled) {
+        settled = true;
+        resolve({ status, body: payload });
+      }
+    };
+
     const queryIndex = url.indexOf('?');
     const pathPart = queryIndex >= 0 ? url.slice(0, queryIndex) : url;
     const queryString = queryIndex >= 0 ? url.slice(queryIndex + 1) : '';
 
+    const normalizedHeaders = Object.fromEntries(
+      Object.entries(headers).map(([k, v]) => [k.toLowerCase(), v])
+    );
+
     const req = {
-      method,
+      method: method.toUpperCase(),
       url,
       originalUrl: url,
       path: pathPart,
-      headers: { ...headers },
+      headers: normalizedHeaders,
+      header(name) {
+        return this.headers[String(name).toLowerCase()];
+      },
+      get(name) {
+        return this.header(name);
+      },
       query: Object.fromEntries(new URLSearchParams(queryString)),
       body,
       user,
       params: {},
     };
 
+    if (Array.isArray(router.stack)) {
+      for (const layer of router.stack) {
+        if (layer.route && layer.route.methods[req.method.toLowerCase()]) {
+          const matched = matchRouteParams(layer.route.path, pathPart);
+          if (matched) {
+            req.params = matched;
+            break;
+          }
+        }
+      }
+    }
+
     const res = createMockRes();
-
-    const finish = (status, payload) => {
-      resolve({ status, body: payload });
-    };
-
     const origJson = res.json.bind(res);
     const origSend = res.send.bind(res);
 
     res.json = (data) => {
       origJson(data);
-      finish(res.statusCode, data);
+      done(res.statusCode, data);
       return res;
     };
 
     res.send = (data) => {
       origSend(data);
-      finish(res.statusCode, data);
+      done(res.statusCode, data);
       return res;
     };
 
     router(req, res, (err) => {
       if (err) {
-        finish(err.statusCode || 500, { message: err.message });
+        done(err.statusCode || 500, { message: err.message });
       } else {
-        finish(404, { message: 'Route not handled' });
+        done(404, { message: 'Route not handled' });
       }
     });
   });
 }
 
-// Creates a chainable query mock that resolves to `rows` when awaited or `.exec()`'d
 function createQueryMock(rows) {
   const query = {
     sort: () => query,
@@ -97,6 +137,26 @@ function createQueryMock(rows) {
     then: (resolve, reject) => Promise.resolve(rows).then(resolve, reject),
   };
   return query;
+}
+
+async function withMocks(patches, fn) {
+  const backups = patches.map(([target, prop]) => ({
+    target,
+    prop,
+    original: target[prop],
+  }));
+
+  for (const [target, prop, mockFn] of patches) {
+    target[prop] = mockFn;
+  }
+
+  try {
+    return await fn();
+  } finally {
+    for (const { target, prop, original } of backups) {
+      target[prop] = original;
+    }
+  }
 }
 
 async function runTests() {
@@ -158,24 +218,29 @@ async function runTests() {
   await runCase('createNotification skips self-notifications when recipient equals sender', async () => {
     const userId = new mongoose.Types.ObjectId();
     let created = false;
-    const originalCreate = Notification.create;
-    Notification.create = async () => {
-      created = true;
-      return {};
-    };
 
-    try {
-      const result = await createNotification({
-        recipient: userId,
-        sender: userId,
-        type: 'like',
-        post: new mongoose.Types.ObjectId(),
-      });
-      assert.strictEqual(result, null);
-      assert.strictEqual(created, false);
-    } finally {
-      Notification.create = originalCreate;
-    }
+    await withMocks(
+      [
+        [
+          Notification,
+          'create',
+          async () => {
+            created = true;
+            return {};
+          },
+        ],
+      ],
+      async () => {
+        const result = await createNotification({
+          recipient: userId,
+          sender: userId,
+          type: 'like',
+          post: new mongoose.Types.ObjectId(),
+        });
+        assert.strictEqual(result, null);
+        assert.strictEqual(created, false);
+      }
+    );
   });
 
   // 4. Like triggers notification for another user's post
@@ -183,37 +248,40 @@ async function runTests() {
     const authorId = new mongoose.Types.ObjectId();
     const likerId = new mongoose.Types.ObjectId();
     const postId = new mongoose.Types.ObjectId();
-
-    const originalFindById = Post.findById;
-    const originalFindOneAndUpdate = Post.findOneAndUpdate;
-    const originalNotifCreate = Notification.create;
-
     let notifPayload = null;
-    Post.findById = async () => ({ _id: postId, authorId, isRemoved: false, likes: [] });
-    Post.findOneAndUpdate = async () => ({ _id: postId, authorId, isRemoved: false, likes: [likerId] });
-    Notification.create = async (doc) => {
-      notifPayload = doc;
-      return doc;
-    };
 
-    try {
-      const req = {
-        params: { id: postId.toString() },
-        user: { _id: likerId, id: likerId.toString() },
-      };
-      const res = createMockRes();
-      await toggleLike(req, res);
+    await withMocks(
+      [
+        [Post, 'findById', async () => ({ _id: postId, authorId, isRemoved: false, likes: [] })],
+        [
+          Post,
+          'findOneAndUpdate',
+          async () => ({ _id: postId, authorId, isRemoved: false, likes: [likerId] }),
+        ],
+        [
+          Notification,
+          'create',
+          async (doc) => {
+            notifPayload = doc;
+            return doc;
+          },
+        ],
+      ],
+      async () => {
+        const req = {
+          params: { id: postId.toString() },
+          user: { _id: likerId, id: likerId.toString() },
+        };
+        const res = createMockRes();
+        await toggleLike(req, res);
 
-      assert.strictEqual(res.statusCode, 200);
-      assert.ok(notifPayload, 'Notification should be created on like');
-      assert.strictEqual(notifPayload.type, 'like');
-      assert.strictEqual(notifPayload.recipient.toString(), authorId.toString());
-      assert.strictEqual(notifPayload.sender.toString(), likerId.toString());
-    } finally {
-      Post.findById = originalFindById;
-      Post.findOneAndUpdate = originalFindOneAndUpdate;
-      Notification.create = originalNotifCreate;
-    }
+        assert.strictEqual(res.statusCode, 200);
+        assert.ok(notifPayload, 'Notification should be created on like');
+        assert.strictEqual(notifPayload.type, 'like');
+        assert.strictEqual(notifPayload.recipient.toString(), authorId.toString());
+        assert.strictEqual(notifPayload.sender.toString(), likerId.toString());
+      }
+    );
   });
 
   // 5. Comment triggers notification
@@ -222,91 +290,89 @@ async function runTests() {
     const commenterId = new mongoose.Types.ObjectId();
     const postId = new mongoose.Types.ObjectId();
     const commentId = new mongoose.Types.ObjectId();
-
-    const originalPostFindById = Post.findById;
-    const originalPostUpdate = Post.findByIdAndUpdate;
-    const originalCommentCreate = Comment.create;
-    const originalNotifCreate = Notification.create;
-
     let notifPayload = null;
-    Post.findById = async () => ({ _id: postId, authorId, isRemoved: false });
-    Post.findByIdAndUpdate = async () => ({ _id: postId });
-    Comment.create = async (doc) => ({
-      _id: commentId,
-      postId: doc.postId,
-      authorId: { _id: commenterId, profile: { firstName: 'Sam', lastName: 'Lee' } },
-      text: doc.text,
-      isRemoved: false,
-      createdAt: new Date(),
-      populate: async function () {
-        return this;
-      },
-    });
-    Notification.create = async (doc) => {
-      notifPayload = doc;
-      return doc;
-    };
 
-    try {
-      const req = {
-        params: { postId: postId.toString() },
-        body: { text: 'Nice shot!' },
-        user: { _id: commenterId, id: commenterId.toString() },
-      };
-      const res = createMockRes();
-      await addComment(req, res);
+    await withMocks(
+      [
+        [Post, 'findById', async () => ({ _id: postId, authorId, isRemoved: false })],
+        [Post, 'findByIdAndUpdate', async () => ({ _id: postId })],
+        [
+          Comment,
+          'create',
+          async (doc) => ({
+            _id: commentId,
+            postId: doc.postId,
+            authorId: { _id: commenterId, profile: { firstName: 'Sam', lastName: 'Lee' } },
+            text: doc.text,
+            isRemoved: false,
+            createdAt: new Date(),
+            populate: async function () {
+              return this;
+            },
+          }),
+        ],
+        [
+          Notification,
+          'create',
+          async (doc) => {
+            notifPayload = doc;
+            return doc;
+          },
+        ],
+      ],
+      async () => {
+        const req = {
+          params: { postId: postId.toString() },
+          body: { text: 'Nice shot!' },
+          user: { _id: commenterId, id: commenterId.toString() },
+        };
+        const res = createMockRes();
+        await addComment(req, res);
 
-      assert.strictEqual(res.statusCode, 201);
-      assert.ok(notifPayload, 'Notification should be created on comment');
-      assert.strictEqual(notifPayload.type, 'comment');
-      assert.strictEqual(notifPayload.recipient.toString(), authorId.toString());
-      assert.strictEqual(notifPayload.comment.toString(), commentId.toString());
-    } finally {
-      Post.findById = originalPostFindById;
-      Post.findByIdAndUpdate = originalPostUpdate;
-      Comment.create = originalCommentCreate;
-      Notification.create = originalNotifCreate;
-    }
+        assert.strictEqual(res.statusCode, 201);
+        assert.ok(notifPayload, 'Notification should be created on comment');
+        assert.strictEqual(notifPayload.type, 'comment');
+        assert.strictEqual(notifPayload.recipient.toString(), authorId.toString());
+        assert.strictEqual(notifPayload.comment.toString(), commentId.toString());
+      }
+    );
   });
 
   // 6. Follow triggers notification
   await runCase('followUser creates a follow notification for target user', async () => {
     const targetId = new mongoose.Types.ObjectId();
     const followerId = new mongoose.Types.ObjectId();
-
-    const originalUserFindById = User.findById;
-    const originalFollowCreate = Follow.create;
-    const originalCount = Follow.countDocuments;
-    const originalNotifCreate = Notification.create;
-
     let notifPayload = null;
-    User.findById = async () => ({ _id: targetId });
-    Follow.create = async () => ({ followerId, followingId: targetId });
-    Follow.countDocuments = async () => 1;
-    Notification.create = async (doc) => {
-      notifPayload = doc;
-      return doc;
-    };
 
-    try {
-      const req = {
-        params: { id: targetId.toString() },
-        user: { _id: followerId, id: followerId.toString() },
-      };
-      const res = createMockRes();
-      await followUser(req, res);
+    await withMocks(
+      [
+        [User, 'findById', async () => ({ _id: targetId })],
+        [Follow, 'create', async () => ({ followerId, followingId: targetId })],
+        [Follow, 'countDocuments', async () => 1],
+        [
+          Notification,
+          'create',
+          async (doc) => {
+            notifPayload = doc;
+            return doc;
+          },
+        ],
+      ],
+      async () => {
+        const req = {
+          params: { id: targetId.toString() },
+          user: { _id: followerId, id: followerId.toString() },
+        };
+        const res = createMockRes();
+        await followUser(req, res);
 
-      assert.strictEqual(res.statusCode, 200);
-      assert.ok(notifPayload, 'Notification should be created on follow');
-      assert.strictEqual(notifPayload.type, 'follow');
-      assert.strictEqual(notifPayload.recipient.toString(), targetId.toString());
-      assert.strictEqual(notifPayload.sender.toString(), followerId.toString());
-    } finally {
-      User.findById = originalUserFindById;
-      Follow.create = originalFollowCreate;
-      Follow.countDocuments = originalCount;
-      Notification.create = originalNotifCreate;
-    }
+        assert.strictEqual(res.statusCode, 200);
+        assert.ok(notifPayload, 'Notification should be created on follow');
+        assert.strictEqual(notifPayload.type, 'follow');
+        assert.strictEqual(notifPayload.recipient.toString(), targetId.toString());
+        assert.strictEqual(notifPayload.sender.toString(), followerId.toString());
+      }
+    );
   });
 
   // 7. GET /api/notifications returns sanitized notifications & unreadCount
@@ -329,38 +395,53 @@ async function runTests() {
       createdAt: new Date(),
     };
 
-    const originalFind = Notification.find;
-    const originalCount = Notification.countDocuments;
+    await withMocks(
+      [
+        [Notification, 'find', () => createQueryMock([sampleNotif])],
+        [Notification, 'countDocuments', async (query) => (query && query.isRead === false ? 1 : 1)],
+      ],
+      async () => {
+        const req = {
+          query: { limit: '10', page: '1' },
+          user: { _id: userId, id: userId.toString() },
+        };
+        const res = createMockRes();
 
-    Notification.find = () => createQueryMock([sampleNotif]);
-    Notification.countDocuments = async (query) => (query && query.isRead === false ? 1 : 1);
-
-    try {
-      const req = {
-        query: { limit: '10', page: '1' },
-        user: { _id: userId, id: userId.toString() },
-      };
-      const res = createMockRes();
-
-      await getNotifications(req, res);
-      assert.strictEqual(res.statusCode, 200);
-      assert.strictEqual(res.body.unreadCount, 1);
-      assert.strictEqual(res.body.notifications.length, 1);
-      assert.strictEqual(res.body.notifications[0].message, 'Jane Doe liked your post');
-      assert.strictEqual(res.body.notifications[0].sender.email, undefined);
-    } finally {
-      Notification.find = originalFind;
-      Notification.countDocuments = originalCount;
-    }
+        await getNotifications(req, res);
+        assert.strictEqual(res.statusCode, 200);
+        assert.strictEqual(res.body.unreadCount, 1);
+        assert.strictEqual(res.body.notifications.length, 1);
+        assert.strictEqual(res.body.notifications[0].message, 'Jane Doe liked your post');
+        assert.strictEqual(res.body.notifications[0].sender.email, undefined);
+      }
+    );
   });
 
-  // 8. PATCH /api/notifications/:id/read ownership & validation
-  await runCase('PATCH /api/notifications/:id/read rejects another user with 403 and allows owner', async () => {
+  // 8. PATCH /api/notifications/:id/read validation, 404, ownership (403), and owner update (200)
+  await runCase('PATCH /api/notifications/:id/read validates id, handles 404/403, and allows owner', async () => {
     const ownerId = new mongoose.Types.ObjectId();
     const otherId = new mongoose.Types.ObjectId();
     const notifId = new mongoose.Types.ObjectId();
 
-    const originalFindById = Notification.findById;
+    // Invalid ID -> 400
+    const badRes = createMockRes();
+    await markAsRead(
+      { params: { id: 'not-a-valid-id' }, user: { _id: ownerId, id: ownerId.toString() } },
+      badRes
+    );
+    assert.strictEqual(badRes.statusCode, 400);
+
+    // Missing notification -> 404
+    await withMocks([[Notification, 'findById', async () => null]], async () => {
+      const missingRes = createMockRes();
+      await markAsRead(
+        { params: { id: notifId.toString() }, user: { _id: ownerId, id: ownerId.toString() } },
+        missingRes
+      );
+      assert.strictEqual(missingRes.statusCode, 404);
+    });
+
+    // Existing notification: 403 for non-owner, 200 for owner
     const mockNotif = {
       _id: notifId,
       recipient: ownerId,
@@ -369,9 +450,8 @@ async function runTests() {
         return this;
       },
     };
-    Notification.findById = async () => mockNotif;
 
-    try {
+    await withMocks([[Notification, 'findById', async () => mockNotif]], async () => {
       const res1 = createMockRes();
       await markAsRead(
         { params: { id: notifId.toString() }, user: { _id: otherId, id: otherId.toString() } },
@@ -388,35 +468,37 @@ async function runTests() {
       );
       assert.strictEqual(res2.statusCode, 200);
       assert.strictEqual(res2.body.notification.isRead, true);
-    } finally {
-      Notification.findById = originalFindById;
-    }
+    });
   });
 
   // 9. PATCH /api/notifications/read-all
   await runCase('PATCH /api/notifications/read-all marks current user unread notifications as read', async () => {
     const userId = new mongoose.Types.ObjectId();
-    const originalUpdateMany = Notification.updateMany;
     let capturedFilter = null;
+    let capturedUpdate = null;
 
-    Notification.updateMany = async (filter) => {
-      capturedFilter = filter;
-      return { modifiedCount: 3 };
-    };
-
-    try {
-      const res = createMockRes();
-      await markAllAsRead(
-        { user: { _id: userId, id: userId.toString() } },
-        res
-      );
-      assert.strictEqual(res.statusCode, 200);
-      assert.strictEqual(capturedFilter.recipient.toString(), userId.toString());
-      assert.strictEqual(capturedFilter.isRead, false);
-      assert.strictEqual(res.body.modifiedCount, 3);
-    } finally {
-      Notification.updateMany = originalUpdateMany;
-    }
+    await withMocks(
+      [
+        [
+          Notification,
+          'updateMany',
+          async (filter, update) => {
+            capturedFilter = filter;
+            capturedUpdate = update;
+            return { modifiedCount: 3 };
+          },
+        ],
+      ],
+      async () => {
+        const res = createMockRes();
+        await markAllAsRead({ user: { _id: userId, id: userId.toString() } }, res);
+        assert.strictEqual(res.statusCode, 200);
+        assert.strictEqual(capturedFilter.recipient.toString(), userId.toString());
+        assert.strictEqual(capturedFilter.isRead, false);
+        assert.ok(capturedUpdate, 'Expected update payload passed to updateMany');
+        assert.strictEqual(res.body.modifiedCount, 3);
+      }
+    );
   });
 
   console.log('\n====================================================');
