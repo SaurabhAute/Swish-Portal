@@ -1,6 +1,7 @@
 const mongoose = require('mongoose');
 const Post = require('../models/Post');
 const cloudinary = require('../config/cloudinary');
+const { createNotification } = require('./notificationController');
 
 // @desc    Create a new post (image + caption)
 // @route   POST /api/posts
@@ -60,13 +61,13 @@ const getFeed = async (req, res) => {
       if (!mongoose.Types.ObjectId.isValid(cursor)) {
         return res.status(400).json({ message: 'Invalid cursor value' });
       }
-      const cursorPost = await Post.findById(cursor).select('createdAt');
+      const cursorPost = await Post.findById(cursor, 'createdAt', { lean: true });
       if (cursorPost) {
         query.createdAt = { $lt: cursorPost.createdAt };
       }
     }
 
-    const posts = await Post.find(query)
+    const posts = await Post.find(query, null, { lean: true })
       .sort({ createdAt: -1 })
       .limit(limit + 1) // fetch one extra to determine hasMore
       .populate({
@@ -110,13 +111,13 @@ const getUserPosts = async (req, res) => {
       if (!mongoose.Types.ObjectId.isValid(cursor)) {
         return res.status(400).json({ message: 'Invalid cursor value' });
       }
-      const cursorPost = await Post.findById(cursor).select('createdAt');
+      const cursorPost = await Post.findById(cursor, 'createdAt', { lean: true });
       if (cursorPost) {
         query.createdAt = { $lt: cursorPost.createdAt };
       }
     }
 
-    const posts = await Post.find(query)
+    const posts = await Post.find(query, null, { lean: true })
       .sort({ createdAt: -1 })
       .limit(limit + 1)
       .populate({
@@ -191,7 +192,7 @@ const toggleLike = async (req, res) => {
       return res.status(400).json({ message: 'Invalid post ID' });
     }
 
-    const post = await Post.findById(id);
+    const post = await Post.findById(id, 'authorId isRemoved likes', { lean: true });
     if (!post || post.isRemoved) {
       return res.status(404).json({ message: 'Post not found' });
     }
@@ -208,13 +209,13 @@ const toggleLike = async (req, res) => {
       updatedPost = await Post.findOneAndUpdate(
         { _id: id, isRemoved: { $ne: true } },
         { $pull: { likes: currentUserId } },
-        { new: true }
+        { returnDocument: 'after', lean: true }
       );
     } else {
       updatedPost = await Post.findOneAndUpdate(
         { _id: id, isRemoved: { $ne: true } },
         { $addToSet: { likes: currentUserId } },
-        { new: true }
+        { returnDocument: 'after', lean: true }
       );
     }
 
@@ -227,10 +228,9 @@ const toggleLike = async (req, res) => {
     );
     const likeCount = Array.isArray(updatedPost.likes) ? updatedPost.likes.length : 0;
 
-    // Notification hook point for Person 5 (Notifications/Infra):
-    // if (liked && post.authorId.toString() !== currentUserIdStr) {
-    //   await createNotification({ recipient: post.authorId, sender: currentUserId, type: 'like', post: post._id });
-    // }
+    if (liked && post.authorId.toString() !== currentUserIdStr) {
+      await createNotification({ recipient: post.authorId, sender: currentUserId, type: 'like', post: post._id });
+    }
 
     res.status(200).json({
       liked,

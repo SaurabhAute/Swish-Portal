@@ -5,6 +5,7 @@ const Report = require('../models/Report');
 const Post = require('../models/Post');
 const Comment = require('../models/Comment');
 const User = require('../models/User');
+const verifyToken = require('../middleware/verifyToken');
 
 // 1. Get all reports
 const getReports = async (req, res) => {
@@ -33,6 +34,7 @@ const getReports = async (req, res) => {
     const reports = await Report.find(filter)
       .populate({
         path: 'postId',
+        select: 'caption imageUrl isRemoved authorId',
         populate: {
           path: 'authorId',
           select: 'email profile.firstName profile.lastName',
@@ -42,7 +44,9 @@ const getReports = async (req, res) => {
         'reportedBy',
         'email profile.firstName profile.lastName'
       )
-      .sort({ createdAt: -1 });
+      .sort({ createdAt: -1 })
+      .limit(100)
+      .lean();
 
     return res.status(200).json({
       count: reports.length,
@@ -82,15 +86,15 @@ const removePost = async (req, res) => {
       });
     }
 
-    // Hide the post instead of permanently deleting it.
+    // Hide the post and its comments in parallel instead of permanently deleting.
     post.isRemoved = true;
-    await post.save();
-
-    // Also hide its comments.
-    await Comment.updateMany(
-      { postId: id },
-      { $set: { isRemoved: true } }
-    );
+    await Promise.all([
+      post.save(),
+      Comment.updateMany(
+        { postId: id },
+        { $set: { isRemoved: true } }
+      ),
+    ]);
 
     return res.status(200).json({
       message: 'Post removed successfully by admin',
@@ -131,7 +135,7 @@ const updateReportStatus = async (req, res) => {
     const report = await Report.findByIdAndUpdate(
       id,
       { status },
-      { new: true, runValidators: true }
+      { returnDocument: 'after', runValidators: true }
     );
 
     if (!report) {
@@ -277,6 +281,7 @@ const updateUserStatus = async (req, res) => {
 
     user.isDisabled = isDisabled;
     await user.save();
+    verifyToken.invalidateUserCache(user._id);
 
     return res.status(200).json({
       success: true,

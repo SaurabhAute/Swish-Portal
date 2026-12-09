@@ -23,10 +23,14 @@ const createReport = async (req, res) => {
     }
 
     // Check whether the post exists and is not removed
-    const post = await Post.findOne({
-      _id: postId,
-      isRemoved: { $ne: true },
-    });
+    const post = await Post.findOne(
+      {
+        _id: postId,
+        isRemoved: { $ne: true },
+      },
+      'authorId',
+      { lean: true }
+    );
 
     if (!post) {
       return res.status(404).json({
