@@ -10,6 +10,7 @@ import {
   getFollowing,
 } from '../services/api';
 import PostCard from '../components/PostCard';
+import Navbar from '../components/Navbar';
 
 const Profile = () => {
   const { user, updateUser, logout } = useAuth();
@@ -376,37 +377,11 @@ const Profile = () => {
 
   return (
     <div className="profile-page-wrapper">
-      {/* Navigation Header */}
-      <header className="profile-nav-header">
-        <div className="nav-brand">
-          <Link to="/dashboard" className="brand-logo-text">SWISH</Link>
-          <span className="nav-badge">v1.0</span>
-        </div>
-
-        <nav className="nav-links">
-          <Link to="/dashboard" className="nav-item">Feed</Link>
-          <Link to="/create" className="nav-item">Create</Link>
-          <Link to="/profile" className={`nav-item ${!isOtherUser ? 'nav-item-active' : ''}`}>Profile</Link>
-        </nav>
-
-        <div className="nav-user-actions">
-          <Link to="/profile" className="nav-user-info" style={{ textDecoration: 'none' }}>
-            {user?.profile?.avatar ? (
-              <img src={user.profile.avatar} alt="Avatar" className="nav-avatar-img" />
-            ) : (
-              <div className="nav-avatar-fallback">{userInitial}</div>
-            )}
-            <span className="nav-username">
-              {user?.profile?.firstName ? `${user.profile.firstName} ${user.profile.lastName || ''}` : user?.email}
-            </span>
-          </Link>
-          <button onClick={logout} className="btn-outline btn-logout">Logout</button>
-        </div>
-      </header>
+      <Navbar isOtherProfile={isOtherUser} />
 
       {/* ── Read-only Public Profile View (for another user) ── */}
       {isOtherUser ? (
-        <main className="profile-main-container">
+        <main id="main-content" className="profile-main-container">
           {loadingOther ? (
             <div className="feed-loading" role="status">
               <svg className="spinner" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="var(--accent-purple)" strokeWidth="2.5" aria-hidden="true">
@@ -517,7 +492,7 @@ const Profile = () => {
         </main>
       ) : (
         /* ── Logged-in User's Own Profile (Editable) ── */
-        <main className="profile-main-container">
+        <main id="main-content" className="profile-main-container">
           {/* Hero Profile Banner */}
           <div className="profile-hero-card">
             <div className="hero-cover-bg"></div>

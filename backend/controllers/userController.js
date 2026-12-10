@@ -1,6 +1,7 @@
 const mongoose = require('mongoose');
 const User = require('../models/User');
 const Follow = require('../models/Follow');
+const verifyToken = require('../middleware/verifyToken');
 
 // @desc    Get current user profile
 // @route   GET /api/users/profile, GET /api/users/me
@@ -79,6 +80,7 @@ const updateUserProfile = async (req, res) => {
     }
 
     const updatedUser = await user.save();
+    verifyToken.invalidateUserCache(req.user.id || req.user._id);
 
     res.status(200).json({
       success: true,
@@ -102,6 +104,7 @@ const deleteUserProfile = async (req, res) => {
     }
 
     await User.findByIdAndDelete(req.user.id);
+    verifyToken.invalidateUserCache(req.user.id || req.user._id);
 
     res.status(200).json({
       success: true,
