@@ -189,7 +189,7 @@ const [hasReported, setHasReported] = useState(false);
           src={post.imageUrl}
           alt={post.caption ? `Post: ${post.caption.slice(0, 80)}` : `Photo by ${authorName}`}
           className="post-image"
-          loading="lazy"
+          decoding="async"
         />
       </div>
 

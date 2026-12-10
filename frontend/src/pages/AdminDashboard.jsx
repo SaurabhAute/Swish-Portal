@@ -1,6 +1,7 @@
 
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { adminService } from '../services/api';
+import Navbar from '../components/Navbar';
 
 const AdminDashboard = () => {
   const [stats, setStats] = useState({
@@ -19,12 +20,12 @@ const [actionMessage, setActionMessage] = useState('');
   // User management states
 const [users, setUsers] = useState([]);
 const [userSearch, setUserSearch] = useState('');
-const [usersLoading, setUsersLoading] = useState(false);
+const [usersLoading, setUsersLoading] = useState(true);
 const [userActionLoading, setUserActionLoading] = useState('');
 
 const [filter, setFilter] = useState('pending');
 
-  const loadDashboard = async () => {
+  const loadDashboard = useCallback(async () => {
     try {
       setLoading(true);
       setError('');
@@ -44,10 +45,10 @@ const [filter, setFilter] = useState('pending');
     } finally {
       setLoading(false);
     }
-  };
+  }, [filter]);
 
      // Load users for admin management
-const loadUsers = async (search = '') => {
+const loadUsers = useCallback(async (search = '') => {
   try {
     setUsersLoading(true);
 
@@ -66,16 +67,64 @@ const loadUsers = async (search = '') => {
   } finally {
     setUsersLoading(false);
   }
-};
+}, []);
 
   useEffect(() => {
-    loadDashboard();
+    let active = true;
+
+    Promise.all([
+      adminService.getStats(),
+      adminService.getReports(filter),
+    ])
+      .then(([statsData, reportsData]) => {
+        if (!active) return;
+        setStats(statsData.stats);
+        setReports(reportsData.reports);
+      })
+      .catch((err) => {
+        if (!active) return;
+        setError(
+          err.response?.data?.message ||
+          'Unable to load admin dashboard.'
+        );
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
   }, [filter]);
 
   // Load users when Admin Dashboard opens
-useEffect(() => {
-  loadUsers();
-}, []);
+  useEffect(() => {
+    let active = true;
+
+    adminService.getUsers({
+      search: '',
+      page: 1,
+      limit: 50,
+    })
+      .then((usersData) => {
+        if (!active) return;
+        setUsers(usersData.users || []);
+      })
+      .catch((err) => {
+        if (!active) return;
+        setError(
+          err.response?.data?.message ||
+          'Unable to load users.'
+        );
+      })
+      .finally(() => {
+        if (active) setUsersLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const handleRemovePost = async (postId) => {
     const confirmed = window.confirm(
@@ -166,22 +215,28 @@ const handleUserStatus = async (userId, isDisabled) => {
 
   if (loading) {
     return (
-      <div style={{ padding: '40px', color: 'white' }}>
-        Loading Admin Dashboard...
+      <div className="profile-page-wrapper">
+        <Navbar />
+        <div style={{ padding: '40px', color: 'white' }}>
+          Loading Admin Dashboard...
+        </div>
       </div>
     );
   }
 
   return (
-    <div
-      style={{
-        minHeight: '100vh',
-        background: '#0f172a',
-        color: '#ffffff',
-        padding: '30px',
-        fontFamily: 'Arial, sans-serif',
-      }}
-    >
+    <div className="profile-page-wrapper">
+      <Navbar />
+      <main
+        id="main-content"
+        style={{
+          minHeight: '100vh',
+          background: '#0f172a',
+          color: '#ffffff',
+          padding: '30px',
+          fontFamily: 'Arial, sans-serif',
+        }}
+      >
       <h1>Admin Dashboard</h1>
       <p style={{ color: '#94a3b8' }}>
         Manage users, posts and reported content.
@@ -354,7 +409,11 @@ const handleUserStatus = async (userId, isDisabled) => {
         <select
           id="report-filter"
           value={filter}
-          onChange={(e) => setFilter(e.target.value)}
+          onChange={(e) => {
+            setLoading(true);
+            setError('');
+            setFilter(e.target.value);
+          }}
           style={{
             padding: '9px',
             borderRadius: '6px',
@@ -490,6 +549,7 @@ const handleUserStatus = async (userId, isDisabled) => {
           );
         })
       )}
+      </main>
     </div>
   );
 };

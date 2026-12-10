@@ -22,6 +22,7 @@ app.use('/api/comments', require('./routes/commentRoutes'));
 app.use('/api/explore', require('./routes/exploreRoutes'));
 app.use('/api/reports', require('./routes/reportRoutes'));
 app.use('/api/admin', require('./routes/adminRoutes'));
+app.use('/api/notifications', require('./routes/notificationRoutes'));
 
 // Health check
 app.get('/api/health', (req, res) => {

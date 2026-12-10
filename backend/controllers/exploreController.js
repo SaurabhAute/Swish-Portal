@@ -8,13 +8,17 @@ const getTrendingPosts = async (req, res) => {
   try {
     const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 20, 1), 50);
 
+    const candidateLimit = Math.min(Math.max(limit * 3, 40), 80);
+
     const posts = await Post.find({ isRemoved: { $ne: true } })
+      .select('imageUrl caption likes commentCount createdAt authorId')
       .sort({ createdAt: -1 })
-      .limit(200)
+      .limit(candidateLimit)
       .populate({
         path: 'authorId',
         select: 'profile.firstName profile.lastName profile.avatar',
-      });
+      })
+      .lean();
 
     const currentUserId = req.user._id || req.user.id;
 
@@ -78,7 +82,8 @@ const getSuggestedUsers = async (req, res) => {
 
     const users = await User.find(query)
       .select('profile.firstName profile.lastName profile.avatar profile.bio createdAt')
-      .limit(100);
+      .limit(50)
+      .lean();
 
     const userIds = users.map((user) => user._id);
 

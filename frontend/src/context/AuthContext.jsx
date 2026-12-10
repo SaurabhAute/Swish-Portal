@@ -3,24 +3,51 @@ import { authService } from '../services/api';
 
 const AuthContext = createContext(null);
 
-export const AuthProvider = ({ children }) => {
-  const [user, setUser] = useState(null);
-  const [isAuthenticated, setIsAuthenticated] = useState(false);
-  const [loading, setLoading] = useState(true);
+function readCachedUser() {
+  try {
+    const raw = localStorage.getItem('swish_user');
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
 
-  // Initialize auth state on mount
+function writeCachedUser(user) {
+  try {
+    if (user) {
+      localStorage.setItem('swish_user', JSON.stringify(user));
+    } else {
+      localStorage.removeItem('swish_user');
+    }
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+export const AuthProvider = ({ children }) => {
+  const initialToken = localStorage.getItem('swish_token');
+  const initialCachedUser = initialToken ? readCachedUser() : null;
+
+  const [user, setUser] = useState(initialCachedUser);
+  const [isAuthenticated, setIsAuthenticated] = useState(Boolean(initialToken && initialCachedUser));
+  const [loading, setLoading] = useState(Boolean(initialToken && !initialCachedUser));
+
+  // Verify token and refresh user profile in background on mount
   useEffect(() => {
     const initAuth = async () => {
       const token = localStorage.getItem('swish_token');
       if (token) {
         try {
-          // If we have a token, fetch the user profile to verify it's valid
           const data = await authService.getMe();
           setUser(data.user);
+          writeCachedUser(data.user);
           setIsAuthenticated(true);
         } catch (error) {
           console.error("Token verification failed:", error);
           localStorage.removeItem('swish_token');
+          writeCachedUser(null);
+          setUser(null);
+          setIsAuthenticated(false);
         }
       }
       setLoading(false);
@@ -33,6 +60,7 @@ export const AuthProvider = ({ children }) => {
     try {
       const data = await authService.login(credentials);
       localStorage.setItem('swish_token', data.token);
+      writeCachedUser(data.user);
       setUser(data.user);
       setIsAuthenticated(true);
       return { success: true };
@@ -48,6 +76,7 @@ export const AuthProvider = ({ children }) => {
     try {
       const data = await authService.register(userData);
       localStorage.setItem('swish_token', data.token);
+      writeCachedUser(data.user);
       setUser(data.user);
       setIsAuthenticated(true);
       return { success: true };
@@ -61,18 +90,21 @@ export const AuthProvider = ({ children }) => {
 
   const logout = () => {
     localStorage.removeItem('swish_token');
+    writeCachedUser(null);
     setUser(null);
     setIsAuthenticated(false);
   };
 
   const updateUser = (updatedUser) => {
     setUser(updatedUser);
+    writeCachedUser(updatedUser);
   };
 
   const refreshUser = async () => {
     try {
       const data = await authService.getMe();
       setUser(data.user);
+      writeCachedUser(data.user);
       return data.user;
     } catch (error) {
       console.error('Failed to refresh user:', error);

@@ -77,11 +77,12 @@ function formatNotification(notification) {
     post: isPostPopulated
       ? {
           id: postObj._id,
-          caption: postObj.caption || '',
-          imageUrl: postObj.imageUrl || '',
+          caption: postObj.isRemoved ? '' : (postObj.caption || ''),
+          imageUrl: postObj.isRemoved ? '' : (postObj.imageUrl || ''),
+          isRemoved: Boolean(postObj.isRemoved),
         }
       : postObj
-        ? { id: postObj, caption: '', imageUrl: '' }
+        ? { id: postObj, caption: '', imageUrl: '', isRemoved: false }
         : null,
     commentId: notification.comment || null,
   };
@@ -109,7 +110,8 @@ const getNotifications = async (req, res) => {
         .populate({
           path: 'post',
           select: 'caption imageUrl isRemoved',
-        }),
+        })
+        .lean(),
       Notification.countDocuments({ recipient: currentUserId }),
       Notification.countDocuments({ recipient: currentUserId, isRead: false }),
     ]);
