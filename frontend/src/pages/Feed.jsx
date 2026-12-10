@@ -3,9 +3,10 @@ import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { postService } from '../services/api';
 import PostCard from '../components/PostCard';
+import Navbar from '../components/Navbar';
 
 const Feed = () => {
-  const { user, logout } = useAuth();
+  const { user } = useAuth();
 
   const [posts, setPosts] = useState([]);
   const [nextCursor, setNextCursor] = useState(null);
@@ -80,53 +81,9 @@ const Feed = () => {
 
   return (
     <div className="profile-page-wrapper">
-      {/* Navigation Header */}
-      <header className="profile-nav-header">
-        <div className="nav-brand">
-          <Link to="/dashboard" className="brand-logo-text">SWISH</Link>
-          <span className="nav-badge">v1.0</span>
-        </div>
+      <Navbar />
 
-       <nav className="nav-links">
-  <Link to="/dashboard" className="nav-item nav-item-active">
-    Feed
-  </Link>
-
-  <Link to="/explore" className="nav-item">
-    Explore
-  </Link>
-
-  <Link to="/create" className="nav-item">
-    Create
-  </Link>
-
-  <Link to="/profile" className="nav-item">
-    Profile
-  </Link>
-
-  {user?.role === 'admin' && (
-  <Link to="/admin" className="nav-item">
-    Admin Dashboard
-  </Link>
-)}
-</nav>
-
-        <div className="nav-user-actions">
-          <Link to="/profile" className="nav-user-info" style={{ textDecoration: 'none' }}>
-            {user?.profile?.avatar ? (
-              <img src={user.profile.avatar} alt="Avatar" className="nav-avatar-img" />
-            ) : (
-              <div className="nav-avatar-fallback">{userInitial}</div>
-            )}
-            <span className="nav-username">
-              {user?.profile?.firstName ? `${user.profile.firstName} ${user.profile.lastName || ''}` : user?.email}
-            </span>
-          </Link>
-          <button onClick={logout} className="btn-outline btn-logout">Logout</button>
-        </div>
-      </header>
-
-      <main className="feed-main-container">
+      <main id="main-content" className="feed-main-container">
         {/* Create Post CTA */}
         <div className="feed-create-cta">
           <div className="feed-cta-left">

@@ -1,6 +1,7 @@
 const mongoose = require('mongoose');
 const Comment = require('../models/Comment');
 const Post = require('../models/Post');
+const { createNotification } = require('./notificationController');
 
 // @desc    Add a comment to a post
 // @route   POST /api/posts/:postId/comments
@@ -13,7 +14,7 @@ const addComment = async (req, res) => {
       return res.status(400).json({ message: 'Invalid post ID' });
     }
 
-    const post = await Post.findById(postId);
+    const post = await Post.findById(postId, 'authorId isRemoved', { lean: true });
     if (!post || post.isRemoved) {
       return res.status(404).json({ message: 'Post not found' });
     }
@@ -38,19 +39,22 @@ const addComment = async (req, res) => {
       text,
     });
 
-    // Atomically increment the post's commentCount
-    await Post.findByIdAndUpdate(postId, { $inc: { commentCount: 1 } });
-
-    // Populate author summary for response
-    await comment.populate({
+    const postUpdatePromise = Post.findByIdAndUpdate(postId, { $inc: { commentCount: 1 } });
+    const populatePromise = comment.populate({
       path: 'authorId',
       select: 'profile.firstName profile.lastName profile.avatar email',
     });
+    const notifyPromise = post.authorId && post.authorId.toString() !== currentUserId.toString()
+      ? createNotification({
+          recipient: post.authorId,
+          sender: currentUserId,
+          type: 'comment',
+          post: post._id,
+          comment: comment._id,
+        })
+      : Promise.resolve();
 
-    // Notification hook point for Person 5 (Notifications/Infra):
-    // if (post.authorId.toString() !== currentUserId.toString()) {
-    //   await createNotification({ recipient: post.authorId, sender: currentUserId, type: 'comment', post: post._id, comment: comment._id });
-    // }
+    await Promise.all([postUpdatePromise, populatePromise, notifyPromise]);
 
     res.status(201).json({
       message: 'Comment added successfully',
@@ -73,27 +77,28 @@ const getComments = async (req, res) => {
       return res.status(400).json({ message: 'Invalid post ID' });
     }
 
-    const post = await Post.findById(postId);
+    const cursor = req.query.cursor;
+    if (cursor && !mongoose.Types.ObjectId.isValid(cursor)) {
+      return res.status(400).json({ message: 'Invalid cursor value' });
+    }
+
+    const [post, cursorComment] = await Promise.all([
+      Post.findById(postId, 'isRemoved', { lean: true }),
+      cursor ? Comment.findById(cursor, 'createdAt', { lean: true }) : Promise.resolve(null),
+    ]);
+
     if (!post || post.isRemoved) {
       return res.status(404).json({ message: 'Post not found' });
     }
 
     const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 10, 1), 50);
-    const cursor = req.query.cursor;
-
     const query = { postId, isRemoved: { $ne: true } };
 
-    if (cursor) {
-      if (!mongoose.Types.ObjectId.isValid(cursor)) {
-        return res.status(400).json({ message: 'Invalid cursor value' });
-      }
-      const cursorComment = await Comment.findById(cursor).select('createdAt');
-      if (cursorComment) {
-        query.createdAt = { $gt: cursorComment.createdAt };
-      }
+    if (cursorComment) {
+      query.createdAt = { $gt: cursorComment.createdAt };
     }
 
-    const comments = await Comment.find(query)
+    const comments = await Comment.find(query, null, { lean: true })
       .sort({ createdAt: 1 })
       .limit(limit + 1)
       .populate({
@@ -127,7 +132,7 @@ const deleteComment = async (req, res) => {
       return res.status(400).json({ message: 'Invalid comment ID' });
     }
 
-    const comment = await Comment.findById(id);
+    const comment = await Comment.findById(id, 'authorId postId', { lean: true });
     if (!comment) {
       return res.status(404).json({ message: 'Comment not found' });
     }
@@ -142,13 +147,13 @@ const deleteComment = async (req, res) => {
       return res.status(403).json({ message: 'You can only delete your own comments' });
     }
 
-    await Comment.findByIdAndDelete(id);
-
-    // Atomically decrement commentCount
-    await Post.findOneAndUpdate(
-      { _id: comment.postId, commentCount: { $gt: 0 } },
-      { $inc: { commentCount: -1 } }
-    );
+    await Promise.all([
+      Comment.findByIdAndDelete(id),
+      Post.findOneAndUpdate(
+        { _id: comment.postId, commentCount: { $gt: 0 } },
+        { $inc: { commentCount: -1 } }
+      ),
+    ]);
 
     res.status(200).json({ message: 'Comment deleted successfully' });
   } catch (error) {

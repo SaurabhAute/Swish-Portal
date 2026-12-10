@@ -1,7 +1,6 @@
 
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { useAuth } from '../context/AuthContext';
 import {
   exploreService,
   postService,
@@ -9,10 +8,9 @@ import {
   unfollowUser,
 } from '../services/api';
 import PostCard from '../components/PostCard';
+import Navbar from '../components/Navbar';
 
 const Explore = () => {
-  const { user, logout } = useAuth();
-
   const [posts, setPosts] = useState([]);
   const [users, setUsers] = useState([]);
   const [search, setSearch] = useState('');
@@ -24,11 +22,6 @@ const Explore = () => {
   const [usersError, setUsersError] = useState('');
 
   const [followingId, setFollowingId] = useState(null);
-
-  const userInitial =
-    user?.profile?.firstName?.charAt(0)?.toUpperCase() ||
-    user?.email?.charAt(0)?.toUpperCase() ||
-    '?';
 
   // Load trending posts
   const loadTrendingPosts = async () => {
@@ -69,7 +62,26 @@ const Explore = () => {
   };
 
   useEffect(() => {
-    loadTrendingPosts();
+    let active = true;
+
+    exploreService.getTrendingPosts({ limit: 20 })
+      .then((data) => {
+        if (!active) return;
+        setPosts(data.posts || []);
+      })
+      .catch((error) => {
+        if (!active) return;
+        setPostsError(
+          error.response?.data?.message || 'Failed to load trending posts'
+        );
+      })
+      .finally(() => {
+        if (active) setPostsLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
   }, []);
 
   useEffect(() => {
@@ -127,63 +139,9 @@ const Explore = () => {
 
   return (
     <div className="profile-page-wrapper">
-      {/* Navigation */}
-      <header className="profile-nav-header">
-        <div className="nav-brand">
-          <Link to="/dashboard" className="brand-logo-text">
-            SWISH
-          </Link>
-          <span className="nav-badge">v1.0</span>
-        </div>
+      <Navbar />
 
-        <nav className="nav-links">
-          <Link to="/dashboard" className="nav-item">
-            Feed
-          </Link>
-
-          <Link to="/explore" className="nav-item nav-item-active">
-            Explore
-          </Link>
-
-          <Link to="/create" className="nav-item">
-            Create
-          </Link>
-
-          <Link to="/profile" className="nav-item">
-            Profile
-          </Link>
-        </nav>
-
-        <div className="nav-user-actions">
-          <Link
-            to="/profile"
-            className="nav-user-info"
-            style={{ textDecoration: 'none' }}
-          >
-            {user?.profile?.avatar ? (
-              <img
-                src={user.profile.avatar}
-                alt="Avatar"
-                className="nav-avatar-img"
-              />
-            ) : (
-              <div className="nav-avatar-fallback">{userInitial}</div>
-            )}
-
-            <span className="nav-username">
-              {user?.profile?.firstName
-                ? `${user.profile.firstName} ${user.profile.lastName || ''}`
-                : user?.email}
-            </span>
-          </Link>
-
-          <button onClick={logout} className="btn-outline btn-logout">
-            Logout
-          </button>
-        </div>
-      </header>
-
-      <main className="explore-main-container">
+      <main id="main-content" className="explore-main-container">
         {/* Page Heading */}
         <section className="explore-heading">
           <div>

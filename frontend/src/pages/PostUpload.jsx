@@ -1,14 +1,13 @@
 import { useState, useRef } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import { useAuth } from '../context/AuthContext';
 import { postService } from '../services/api';
+import Navbar from '../components/Navbar';
 
 const MAX_CAPTION = 500;
 const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5 MB
 const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 
 const PostUpload = () => {
-  const { user, logout } = useAuth();
   const navigate = useNavigate();
   const fileInputRef = useRef(null);
 
@@ -18,8 +17,6 @@ const PostUpload = () => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
-
-  const userInitial = user?.profile?.firstName?.charAt(0) || user?.email?.charAt(0)?.toUpperCase() || '?';
 
   // Validate and preview image
   const handleFileChange = (e) => {
@@ -85,35 +82,9 @@ const PostUpload = () => {
 
   return (
     <div className="profile-page-wrapper">
-      {/* Navigation Header */}
-      <header className="profile-nav-header">
-        <div className="nav-brand">
-          <Link to="/dashboard" className="brand-logo-text">SWISH</Link>
-          <span className="nav-badge">v1.0</span>
-        </div>
+      <Navbar />
 
-        <nav className="nav-links">
-          <Link to="/dashboard" className="nav-item">Feed</Link>
-          <Link to="/create" className="nav-item nav-item-active">Create</Link>
-          <Link to="/profile" className="nav-item">Profile</Link>
-        </nav>
-
-        <div className="nav-user-actions">
-          <Link to="/profile" className="nav-user-info" style={{ textDecoration: 'none' }}>
-            {user?.profile?.avatar ? (
-              <img src={user.profile.avatar} alt="Avatar" className="nav-avatar-img" />
-            ) : (
-              <div className="nav-avatar-fallback">{userInitial}</div>
-            )}
-            <span className="nav-username">
-              {user?.profile?.firstName ? `${user.profile.firstName} ${user.profile.lastName || ''}` : user?.email}
-            </span>
-          </Link>
-          <button onClick={logout} className="btn-outline btn-logout">Logout</button>
-        </div>
-      </header>
-
-      <main className="profile-main-container">
+      <main id="main-content" className="profile-main-container">
         <div className="tab-pane-card" style={{ maxWidth: '680px', margin: '0 auto' }}>
           <div className="pane-header">
             <h3>Create New Post</h3>

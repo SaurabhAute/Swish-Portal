@@ -1,6 +1,7 @@
 const mongoose = require('mongoose');
 const User = require('../models/User');
 const Follow = require('../models/Follow');
+const { createNotification } = require('./notificationController');
 
 // @desc    Follow a user (idempotent)
 // @route   POST /api/users/:id/follow
@@ -39,8 +40,7 @@ const followUser = async (req, res) => {
     const followersCount = await Follow.countDocuments({ followingId: id });
     const followingCount = await Follow.countDocuments({ followerId: currentUserId });
 
-    // Notification hook point for Person 5 (Notifications/Infra):
-    // await createNotification({ recipient: id, sender: currentUserId, type: 'follow' });
+    await createNotification({ recipient: id, sender: currentUserId, type: 'follow' });
 
     res.status(200).json({
       success: true,
