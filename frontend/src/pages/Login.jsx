@@ -1,22 +1,59 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import AuthInput from '../components/AuthInput';
 import PasswordInput from '../components/PasswordInput';
 import AuthButton from '../components/AuthButton';
 import SwishLogo from '../components/SwishLogo';
 import { useAuth } from '../context/AuthContext';
+import { authService } from '../services/api';
 
 const Login = () => {
   const navigate = useNavigate();
-  const { login } = useAuth();
+  const { login, completeAuth } = useAuth();
   
   const [formData, setFormData] = useState({ email: '', password: '' });
   const [loading, setLoading] = useState(false);
+  const [googleLoading, setGoogleLoading] = useState(false);
   const [error, setError] = useState('');
+  const [requiresVerification, setRequiresVerification] = useState(false);
+  const [approvalPollId, setApprovalPollId] = useState('');
+  const [approvalMessage, setApprovalMessage] = useState('');
+
+  useEffect(() => {
+    if (!approvalPollId) return undefined;
+
+    let active = true;
+    const interval = setInterval(async () => {
+      try {
+        const data = await authService.loginStatus(approvalPollId);
+        if (!active) return;
+        if (data.status === 'approved' && data.token) {
+          clearInterval(interval);
+          completeAuth(data);
+          navigate('/dashboard');
+        }
+      } catch (err) {
+        if (!active) return;
+        const status = err.response?.data?.status;
+        if (status === 'denied' || status === 'expired') {
+          clearInterval(interval);
+          setApprovalPollId('');
+          setApprovalMessage('');
+          setError(err.response?.data?.message || 'Login approval was denied or expired.');
+        }
+      }
+    }, 2500);
+
+    return () => {
+      active = false;
+      clearInterval(interval);
+    };
+  }, [approvalPollId, completeAuth, navigate]);
 
   const handleChange = (e) => {
     setFormData({ ...formData, [e.target.id]: e.target.value });
     setError('');
+    setRequiresVerification(false);
   };
 
   const handleSubmit = async (e) => {
@@ -27,14 +64,68 @@ const Login = () => {
     }
     
     setLoading(true);
+    setRequiresVerification(false);
     const result = await login(formData);
     setLoading(false);
 
     if (result.success) {
       navigate('/dashboard');
+    } else if (result.requiresApproval && result.pollId) {
+      setApprovalPollId(result.pollId);
+      setApprovalMessage(
+        result.message || 'Check your email and click "Yes, it was me" to finish signing in.'
+      );
     } else {
       setError(result.error);
+      setRequiresVerification(Boolean(result.requiresVerification));
     }
+  };
+
+  const handleGoogleLogin = () => {
+    const clientId = import.meta.env.VITE_GOOGLE_CLIENT_ID;
+    if (!clientId) {
+      setError('Google Sign-In is not configured yet (missing VITE_GOOGLE_CLIENT_ID).');
+      return;
+    }
+
+    if (!window.google?.accounts?.oauth2?.initTokenClient) {
+      setError('Google Sign-In is still loading. Please try again in a moment.');
+      return;
+    }
+
+    setError('');
+    setGoogleLoading(true);
+
+    const tokenClient = window.google.accounts.oauth2.initTokenClient({
+      client_id: clientId,
+      scope: 'openid email profile',
+      callback: async (tokenResponse) => {
+        if (tokenResponse?.error || !tokenResponse?.access_token) {
+          setGoogleLoading(false);
+          if (tokenResponse?.error !== 'access_denied') {
+            setError('Google sign-in could not be completed.');
+          }
+          return;
+        }
+
+        try {
+          const data = await authService.googleLogin({
+            accessToken: tokenResponse.access_token,
+          });
+          completeAuth(data);
+          navigate('/dashboard');
+        } catch (err) {
+          setError(err.response?.data?.message || 'Google sign-in failed');
+        } finally {
+          setGoogleLoading(false);
+        }
+      },
+      error_callback: () => {
+        setGoogleLoading(false);
+      },
+    });
+
+    tokenClient.requestAccessToken();
   };
 
   return (
@@ -51,45 +142,87 @@ const Login = () => {
         </div>
 
         <div className="glass-card">
-          <div className="card-header">
-            <h2>Welcome back 👋</h2>
-            <p>Sign in to continue to Swish</p>
-          </div>
-
-          <form onSubmit={handleSubmit}>
-            <AuthInput
-              id="email"
-              label="Email"
-              type="email"
-              placeholder="Enter your email"
-              value={formData.email}
-              onChange={handleChange}
-            />
-
-            <PasswordInput
-              id="password"
-              label="Password"
-              placeholder="Enter your password"
-              value={formData.password}
-              onChange={handleChange}
-            />
-
-            <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '-0.25rem', marginBottom: '1rem' }}>
-              <Link to="/forgot-password" className="auth-link" style={{ fontSize: '0.8rem' }}>
-                Forgot password?
-              </Link>
+          {approvalPollId ? (
+            <div>
+              <div className="card-header">
+                <h2>Check your email</h2>
+                <p>{approvalMessage}</p>
+              </div>
+              <p style={{ fontSize: '0.9rem', color: 'var(--text-secondary)', marginBottom: '1.25rem' }}>
+                Waiting for approval from <strong>{formData.email}</strong>. This page will sign you in automatically once you click &ldquo;Yes, it was me&rdquo;.
+              </p>
+              <button
+                type="button"
+                className="btn-outline"
+                style={{ width: '100%' }}
+                onClick={() => {
+                  setApprovalPollId('');
+                  setApprovalMessage('');
+                }}
+              >
+                Cancel
+              </button>
             </div>
+          ) : (
+            <>
+              <div className="card-header">
+                <h2>Welcome back 👋</h2>
+                <p>Sign in to continue to Swish</p>
+              </div>
 
-            {error && <div className="error-banner">{error}</div>}
+              <form onSubmit={handleSubmit}>
+                <AuthInput
+                  id="email"
+                  label="Email"
+                  type="email"
+                  placeholder="Enter your email"
+                  value={formData.email}
+                  onChange={handleChange}
+                />
 
-            <AuthButton type="submit" isLoading={loading}>
-              Sign In
-            </AuthButton>
-          </form>
+                <PasswordInput
+                  id="password"
+                  label="Password"
+                  placeholder="Enter your password"
+                  value={formData.password}
+                  onChange={handleChange}
+                />
+
+                <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '-0.25rem', marginBottom: '1rem' }}>
+                  <Link to="/forgot-password" className="auth-link" style={{ fontSize: '0.8rem' }}>
+                    Forgot password?
+                  </Link>
+                </div>
+
+                {error && <div className="error-banner">{error}</div>}
+                {requiresVerification && (
+                  <div style={{ marginBottom: '1rem', textAlign: 'center' }}>
+                    <Link
+                      to="/verify-email"
+                      state={{ email: formData.email }}
+                      className="auth-link"
+                      style={{ fontSize: '0.85rem' }}
+                    >
+                      Verify your email address →
+                    </Link>
+                  </div>
+                )}
+
+                <AuthButton type="submit" isLoading={loading}>
+                  Sign In
+                </AuthButton>
+              </form>
+            </>
+          )}
 
           <div className="divider">or continue with</div>
 
-          <button type="button" className="btn-google">
+          <button
+            type="button"
+            className="btn-google"
+            onClick={handleGoogleLogin}
+            disabled={googleLoading || loading}
+          >
             <svg width="18" height="18" viewBox="0 0 24 24">
               <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4"/>
               <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853"/>

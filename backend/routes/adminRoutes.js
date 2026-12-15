@@ -12,6 +12,11 @@ const {
   getDashboardStats,
   getAllUsers,
   updateUserStatus,
+  getCampusSettings,
+  updateCampusSettings,
+  getInviteCodes,
+  createInviteCode,
+  revokeInviteCode,
 } = require('../controllers/adminController');
 
 // All admin routes require authentication and admin role.
@@ -33,5 +38,12 @@ router.patch('/reports/:id/status', updateReportStatus);
 // Admin user management
 router.get('/users', getAllUsers);
 router.patch('/users/:id/status', updateUserStatus);
+
+// Campus verification management
+router.get('/campus-settings', getCampusSettings);
+router.put('/campus-settings', updateCampusSettings);
+router.get('/invite-codes', getInviteCodes);
+router.post('/invite-codes', createInviteCode);
+router.patch('/invite-codes/:id/revoke', revokeInviteCode);
 
 module.exports = router;

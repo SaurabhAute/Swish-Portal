@@ -25,8 +25,14 @@ const ResetPassword = () => {
       setError('Password reset token is required');
       return;
     }
-    if (!password || password.length < 6) {
-      setError('Password must be at least 6 characters long');
+    if (
+      !password ||
+      password.length < 8 ||
+      !/[A-Z]/.test(password) ||
+      !/[a-z]/.test(password) ||
+      !/[0-9]/.test(password)
+    ) {
+      setError('Password must be at least 8 characters and include uppercase, lowercase, and a number');
       return;
     }
     if (password !== confirmPassword) {
@@ -113,7 +119,7 @@ const ResetPassword = () => {
               <PasswordInput
                 id="password"
                 label="New Password"
-                placeholder="At least 6 characters"
+                placeholder="8+ chars, upper, lower & number"
                 value={password}
                 onChange={(e) => {
                   setPassword(e.target.value);

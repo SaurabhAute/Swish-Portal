@@ -34,6 +34,7 @@ jobs:
         env:
           JWT_SECRET: ci-test-jwt-secret-placeholder
         run: |
+          npm run test:auth
           npm run test:posts
           npm run test:engagement
           npm run test:notifications

@@ -16,7 +16,7 @@ const Register = () => {
     email: '', 
     password: '',
     confirmPassword: '',
-    role: 'user'
+    inviteCode: ''
   });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -24,10 +24,6 @@ const Register = () => {
   const handleChange = (e) => {
     setFormData({ ...formData, [e.target.id]: e.target.value });
     setError('');
-  };
-
-  const setRole = (role) => {
-    setFormData({ ...formData, role });
   };
 
   const handleSubmit = async (e) => {
@@ -43,8 +39,13 @@ const Register = () => {
       return;
     }
 
-    if (formData.password.length < 6) {
-      setError('Password must be at least 6 characters long');
+    if (
+      formData.password.length < 8 ||
+      !/[A-Z]/.test(formData.password) ||
+      !/[a-z]/.test(formData.password) ||
+      !/[0-9]/.test(formData.password)
+    ) {
+      setError('Password must be at least 8 characters and include uppercase, lowercase, and a number');
       return;
     }
     
@@ -54,14 +55,16 @@ const Register = () => {
       lastName: formData.lastName,
       email: formData.email,
       password: formData.password,
-      role: formData.role
+      ...(formData.inviteCode.trim() ? { inviteCode: formData.inviteCode.trim() } : {})
     };
 
     const result = await register(payload);
     setLoading(false);
 
     if (result.success) {
-      navigate('/dashboard');
+      navigate('/verify-email', {
+        state: { email: formData.email, message: result.message, codeSent: true },
+      });
     } else {
       setError(result.error);
     }
@@ -129,25 +132,14 @@ const Register = () => {
               onChange={handleChange}
             />
 
-            <div className="role-selector">
-              <label>Select Role</label>
-              <div className="role-toggle">
-                <button 
-                  type="button" 
-                  className={`role-option ${formData.role === 'user' ? 'role-active' : ''}`}
-                  onClick={() => setRole('user')}
-                >
-                  User <span className="role-badge role-badge-user">Default</span>
-                </button>
-                <button 
-                  type="button" 
-                  className={`role-option ${formData.role === 'admin' ? 'role-active' : ''}`}
-                  onClick={() => setRole('admin')}
-                >
-                  Admin <span className="role-badge role-badge-admin">Creator</span>
-                </button>
-              </div>
-            </div>
+            <AuthInput
+              id="inviteCode"
+              label="Invite Code (optional if using campus email)"
+              type="text"
+              placeholder="Enter campus invite code"
+              value={formData.inviteCode}
+              onChange={handleChange}
+            />
 
             {error && <div className="error-banner">{error}</div>}
 

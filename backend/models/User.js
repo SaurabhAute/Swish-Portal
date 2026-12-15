@@ -13,7 +13,21 @@ const userSchema = new mongoose.Schema(
     },
     passwordHash: {
       type: String,
-      required: [true, 'Password is required'],
+      required: [
+        function () {
+          return this.authProvider !== 'google';
+        },
+        'Password is required',
+      ],
+    },
+    authProvider: {
+      type: String,
+      enum: ['local', 'google'],
+      default: 'local',
+    },
+    googleId: {
+      type: String,
+      sparse: true,
     },
     role: {
       type: String,
@@ -23,6 +37,37 @@ const userSchema = new mongoose.Schema(
     isDisabled: {
       type: Boolean,
       default: false,
+    },
+    isEmailVerified: {
+      type: Boolean,
+      default: false,
+    },
+    verificationMethod: {
+      type: String,
+      enum: ['domain', 'invite_code', 'seed'],
+      default: 'domain',
+    },
+    emailOtpHash: String,
+    emailOtpExpire: Date,
+    emailOtpAttempts: {
+      type: Number,
+      default: 0,
+    },
+    emailOtpLastSentAt: Date,
+    existingSignupWarningSentAt: Date,
+    trustedDevices: {
+      type: [
+        {
+          deviceHash: { type: String, required: true },
+          label: { type: String, default: 'Unknown device' },
+          lastUsedAt: { type: Date, default: Date.now },
+        },
+      ],
+      default: [],
+    },
+    loginApprovalTimestamps: {
+      type: [Date],
+      default: [],
     },
     profile: {
       firstName: { type: String, trim: true, default: '' },
@@ -72,6 +117,13 @@ userSchema.methods.toJSON = function () {
   delete user.passwordHash;
   delete user.resetPasswordToken;
   delete user.resetPasswordExpire;
+  delete user.emailOtpHash;
+  delete user.emailOtpExpire;
+  delete user.emailOtpAttempts;
+  delete user.emailOtpLastSentAt;
+  delete user.existingSignupWarningSentAt;
+  delete user.trustedDevices;
+  delete user.loginApprovalTimestamps;
   return user;
 };
 

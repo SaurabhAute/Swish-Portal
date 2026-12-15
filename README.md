@@ -14,6 +14,97 @@ Swish is a private social sharing platform built for campus communities.
 
 ---
 
+## Authentication & Campus Verification
+
+### 1. Data Models
+
+#### User Model (`backend/models/User.js`)
+```javascript
+{
+  _id: ObjectId,
+  email: String,              // Required, unique, lowercase, trimmed
+  passwordHash: String,       // Required, bcrypt (12 salt rounds), stripped in toJSON()
+  role: String,               // 'user' | 'admin' | 'moderator', default: 'user'
+  isDisabled: Boolean,        // Admin moderation flag, default: false
+  verificationMethod: String, // 'domain' | 'invite_code' | 'seed', default: 'domain'
+  profile: {
+    firstName: String,
+    lastName: String,
+    avatar: String,
+    bio: String,
+    phone: String
+  },
+  resetPasswordToken: String, // SHA-256 hash of reset token (stripped in toJSON())
+  resetPasswordExpire: Date,  // 15-minute expiry (stripped in toJSON())
+  createdAt: Date,
+  updatedAt: Date
+}
+```
+
+#### CampusSettings Model (`backend/models/CampusSettings.js`)
+Singleton document (`key: 'default'`) managed by admins to configure allowed campus email domains:
+```javascript
+{
+  _id: ObjectId,
+  key: 'default',             // Unique immutable singleton key
+  allowedDomains: [String],   // Normalized lowercase domains, e.g. ['campus.edu']
+  updatedBy: ObjectId,        // Ref: 'User'
+  createdAt: Date,
+  updatedAt: Date
+}
+```
+
+#### InviteCode Model (`backend/models/InviteCode.js`)
+Admin-issued invite codes for users registering without an allowed campus email domain:
+```javascript
+{
+  _id: ObjectId,
+  code: String,               // Required, unique, uppercase, trimmed
+  maxUses: Number,            // Minimum 1, default: 1
+  usedCount: Number,          // Atomically incremented on registration, default: 0
+  isActive: Boolean,          // Set false when revoked, default: true
+  expiresAt: Date | null,     // Optional expiration timestamp
+  createdBy: ObjectId,        // Ref: 'User'
+  createdAt: Date,
+  updatedAt: Date
+}
+```
+
+### 2. Password Policy, Rate Limiting & Security
+- **Password Strength**: All registration, password reset, password change, and admin seed flows require 8–128 characters with at least one uppercase letter, one lowercase letter, and one digit.
+- **Rate Limiting**:
+  - `POST /api/auth/login`: max 10 requests per 15 minutes per IP (`429` on excess).
+  - `POST /api/auth/register`: max 10 requests per 15 minutes per IP (`429` on excess).
+  - `POST /api/auth/forgot-password` & `POST /api/auth/reset-password/:token`: max 5 requests per 15 minutes per IP (`429` on excess).
+- **Startup & CORS**: Server requires `JWT_SECRET` at startup (exits with code 1 if missing) and restricts CORS origins to `FRONTEND_URL` (defaults to `http://localhost:5173`).
+
+### 3. Auth & Campus Verification Endpoints
+
+| Method | Endpoint | Auth | Request Body | Description |
+|---|---|---|---|---|
+| `POST` | `/api/auth/register` | Public (rate-limited) | `{ email, password, firstName?, lastName?, inviteCode? }` | Registers a `user` (ignores any `role` in body). Requires an allowed campus domain or valid invite code (`403` otherwise). |
+| `POST` | `/api/auth/login` | Public (rate-limited) | `{ email, password }` | Authenticates active user and returns `{ token, user }`. Rejects disabled accounts with `403`. |
+| `POST` | `/api/auth/forgot-password` | Public (rate-limited) | `{ email }` | Generates hashed reset token if user exists. Always returns `200` with the same generic message and never exposes the token. |
+| `POST` | `/api/auth/reset-password/:token` | Public (rate-limited) | `{ password }` | Verifies hashed token & expiry, updates password, and returns `{ token, user }`. |
+| `GET` | `/api/auth/me` | Required (`verifyToken`) | None | Returns the authenticated user's profile. |
+| `PUT` | `/api/auth/change-password` | Required (`verifyToken`) | `{ currentPassword, newPassword }` | Changes password after verifying `currentPassword`. |
+| `GET` | `/api/admin/campus-settings` | Admin (`verifyToken` + `requireRole('admin')`) | None | Lists current `allowedDomains`. |
+| `PUT` | `/api/admin/campus-settings` | Admin (`verifyToken` + `requireRole('admin')`) | `{ allowedDomains: string[] }` | Updates allowed campus email domains. |
+| `GET` | `/api/admin/invite-codes` | Admin (`verifyToken` + `requireRole('admin')`) | None | Lists admin-issued invite codes. |
+| `POST` | `/api/admin/invite-codes` | Admin (`verifyToken` + `requireRole('admin')`) | `{ code?, maxUses?, expiresAt? }` | Creates an invite code (auto-generates if `code` is omitted). |
+| `PATCH` | `/api/admin/invite-codes/:id/revoke` | Admin (`verifyToken` + `requireRole('admin')`) | None | Deactivates an invite code (`isActive: false`). |
+
+### 4. Creating an Admin Account
+Public sign-up always creates a standard `user` account. To create or promote an admin account:
+1. Set `ADMIN_EMAIL`, `ADMIN_PASSWORD` (must meet password policy), and optionally `ADMIN_FIRST_NAME` / `ADMIN_LAST_NAME` in `backend/.env`.
+2. Run:
+   ```bash
+   cd backend
+   npm run seed:admin
+   ```
+
+---
+
 ## Posts & Feed Slice (Person 2)
 
 ### 1. Data Models
@@ -288,6 +379,8 @@ MONGO_URI=mongodb+srv://<username>:<password>@<cluster>.mongodb.net/<dbname>?ret
 JWT_SECRET=your_jwt_secret_here
 JWT_EXPIRES_IN=7d
 PORT=5000
+FRONTEND_URL=http://localhost:5173
+ALLOWED_EMAIL_DOMAINS=campus.edu
 
 # Cloudinary credentials (required for image uploads)
 CLOUDINARY_CLOUD_NAME=your_cloud_name
@@ -309,6 +402,8 @@ VITE_API_URL=http://localhost:5000/api
 cd backend
 npm install
 npm run dev             # Starts backend on http://localhost:5000
+npm run seed:admin      # Creates or promotes an admin account from env vars
+npm run test:auth       # Runs Auth & Campus Verification tests (B1-B5, AC-01)
 npm run test:posts      # Runs Person 2 test suite (11 test suites)
 npm run test:engagement # Runs Person 3 test suite & e2e walkthrough (23 tests + walkthrough)
 ```

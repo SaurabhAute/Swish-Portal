@@ -5,7 +5,15 @@ const Report = require('../models/Report');
 const Post = require('../models/Post');
 const Comment = require('../models/Comment');
 const User = require('../models/User');
+const CampusSettings = require('../models/CampusSettings');
+const InviteCode = require('../models/InviteCode');
 const verifyToken = require('../middleware/verifyToken');
+const {
+  normalizeDomain,
+  isValidDomain,
+  getAllowedDomains,
+  generateInviteCodeString,
+} = require('../utils/campusVerification');
 
 // 1. Get all reports
 const getReports = async (req, res) => {
@@ -305,6 +313,182 @@ const updateUserStatus = async (req, res) => {
   }
 };
 
+// 7. Get campus verification settings (allowed email domains)
+const getCampusSettings = async (req, res) => {
+  try {
+    const allowedDomains = await getAllowedDomains();
+    return res.status(200).json({
+      success: true,
+      allowedDomains,
+    });
+  } catch (error) {
+    console.error('getCampusSettings error:', error.message);
+    return res.status(500).json({
+      message: 'Server error while fetching campus settings',
+    });
+  }
+};
+
+// 8. Update allowed campus email domains
+const updateCampusSettings = async (req, res) => {
+  try {
+    const { allowedDomains } = req.body;
+
+    if (!Array.isArray(allowedDomains)) {
+      return res.status(400).json({
+        message: 'allowedDomains must be an array of domain strings',
+      });
+    }
+
+    const normalized = [...new Set(allowedDomains.map(normalizeDomain).filter(Boolean))];
+    const invalid = normalized.filter((d) => !isValidDomain(d));
+    if (invalid.length > 0) {
+      return res.status(400).json({
+        message: `Invalid email domain(s): ${invalid.join(', ')}`,
+      });
+    }
+
+    const settings = await CampusSettings.findOneAndUpdate(
+      { key: 'default' },
+      {
+        $set: {
+          allowedDomains: normalized,
+          updatedBy: req.user._id || req.user.id,
+        },
+      },
+      { upsert: true, returnDocument: 'after', setDefaultsOnInsert: true }
+    );
+
+    return res.status(200).json({
+      success: true,
+      message: 'Campus allowed domains updated successfully',
+      allowedDomains: settings.allowedDomains,
+    });
+  } catch (error) {
+    console.error('updateCampusSettings error:', error.message);
+    return res.status(500).json({
+      message: 'Server error while updating campus settings',
+    });
+  }
+};
+
+// 9. List invite codes
+const getInviteCodes = async (req, res) => {
+  try {
+    const inviteCodes = await InviteCode.find()
+      .sort({ createdAt: -1 })
+      .limit(100)
+      .lean();
+
+    return res.status(200).json({
+      success: true,
+      count: inviteCodes.length,
+      inviteCodes,
+    });
+  } catch (error) {
+    console.error('getInviteCodes error:', error.message);
+    return res.status(500).json({
+      message: 'Server error while fetching invite codes',
+    });
+  }
+};
+
+// 10. Create an invite code
+const createInviteCode = async (req, res) => {
+  try {
+    const { code, maxUses = 1, expiresAt = null } = req.body;
+
+    const normalizedCode =
+      typeof code === 'string' && code.trim()
+        ? code.trim().toUpperCase()
+        : generateInviteCodeString();
+
+    if (!/^[A-Z0-9_-]{4,32}$/.test(normalizedCode)) {
+      return res.status(400).json({
+        message: 'Invite code must be 4-32 characters using letters, numbers, hyphens, or underscores',
+      });
+    }
+
+    const parsedMaxUses = Number(maxUses);
+    if (!Number.isInteger(parsedMaxUses) || parsedMaxUses < 1 || parsedMaxUses > 1000) {
+      return res.status(400).json({
+        message: 'maxUses must be an integer between 1 and 1000',
+      });
+    }
+
+    let parsedExpiresAt = null;
+    if (expiresAt) {
+      parsedExpiresAt = new Date(expiresAt);
+      if (Number.isNaN(parsedExpiresAt.getTime()) || parsedExpiresAt <= new Date()) {
+        return res.status(400).json({
+          message: 'expiresAt must be a valid future date',
+        });
+      }
+    }
+
+    const existing = await InviteCode.findOne({ code: normalizedCode });
+    if (existing) {
+      return res.status(400).json({
+        message: 'An invite code with that value already exists',
+      });
+    }
+
+    const inviteCode = await InviteCode.create({
+      code: normalizedCode,
+      maxUses: parsedMaxUses,
+      expiresAt: parsedExpiresAt,
+      createdBy: req.user._id || req.user.id,
+    });
+
+    return res.status(201).json({
+      success: true,
+      message: 'Invite code created successfully',
+      inviteCode,
+    });
+  } catch (error) {
+    console.error('createInviteCode error:', error.message);
+    return res.status(500).json({
+      message: 'Server error while creating invite code',
+    });
+  }
+};
+
+// 11. Revoke / deactivate an invite code
+const revokeInviteCode = async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({
+        message: 'Invalid invite code ID',
+      });
+    }
+
+    const inviteCode = await InviteCode.findByIdAndUpdate(
+      id,
+      { $set: { isActive: false } },
+      { returnDocument: 'after' }
+    );
+
+    if (!inviteCode) {
+      return res.status(404).json({
+        message: 'Invite code not found',
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: 'Invite code revoked successfully',
+      inviteCode,
+    });
+  } catch (error) {
+    console.error('revokeInviteCode error:', error.message);
+    return res.status(500).json({
+      message: 'Server error while revoking invite code',
+    });
+  }
+};
+
 module.exports = {
   getReports,
   removePost,
@@ -312,4 +496,9 @@ module.exports = {
   getDashboardStats,
   getAllUsers,
   updateUserStatus,
+  getCampusSettings,
+  updateCampusSettings,
+  getInviteCodes,
+  createInviteCode,
+  revokeInviteCode,
 };

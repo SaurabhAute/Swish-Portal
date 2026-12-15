@@ -7,12 +7,32 @@ const api = axios.create({
   },
 });
 
-// Add a request interceptor to attach JWT token
+function getOrCreateDeviceId() {
+  try {
+    let deviceId = localStorage.getItem('swish_device_id');
+    if (!deviceId) {
+      deviceId =
+        typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+          ? crypto.randomUUID()
+          : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
+      localStorage.setItem('swish_device_id', deviceId);
+    }
+    return deviceId;
+  } catch {
+    return '';
+  }
+}
+
+// Add a request interceptor to attach JWT token and device ID
 api.interceptors.request.use(
   (config) => {
     const token = localStorage.getItem('swish_token');
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
+    }
+    const deviceId = getOrCreateDeviceId();
+    if (deviceId) {
+      config.headers['X-Device-Id'] = deviceId;
     }
     return config;
   },
@@ -26,9 +46,34 @@ export const authService = {
     const response = await api.post('/auth/register', userData);
     return response.data;
   },
-  
+
+  verifyEmail: async (email, code) => {
+    const response = await api.post('/auth/verify-email', { email, code });
+    return response.data;
+  },
+
+  resendCode: async (email) => {
+    const response = await api.post('/auth/resend-code', { email });
+    return response.data;
+  },
+
   login: async (credentials) => {
     const response = await api.post('/auth/login', credentials);
+    return response.data;
+  },
+
+  googleLogin: async (payload) => {
+    const response = await api.post('/auth/google', payload);
+    return response.data;
+  },
+
+  loginStatus: async (pollId) => {
+    const response = await api.post('/auth/login-status', { pollId });
+    return response.data;
+  },
+
+  respondLoginApproval: async (token, action) => {
+    const response = await api.post('/auth/login-approval', { token, action });
     return response.data;
   },
 
@@ -274,6 +319,32 @@ export const adminService = {
       `/admin/users/${userId}/status`,
       { isDisabled }
     );
+    return response.data;
+  },
+
+  // Campus verification settings & invite codes
+  getCampusSettings: async () => {
+    const response = await api.get('/admin/campus-settings');
+    return response.data;
+  },
+
+  updateCampusSettings: async (allowedDomains) => {
+    const response = await api.put('/admin/campus-settings', { allowedDomains });
+    return response.data;
+  },
+
+  getInviteCodes: async () => {
+    const response = await api.get('/admin/invite-codes');
+    return response.data;
+  },
+
+  createInviteCode: async (payload = {}) => {
+    const response = await api.post('/admin/invite-codes', payload);
+    return response.data;
+  },
+
+  revokeInviteCode: async (inviteId) => {
+    const response = await api.patch(`/admin/invite-codes/${inviteId}/revoke`);
     return response.data;
   },
 };

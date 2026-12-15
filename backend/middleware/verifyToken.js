@@ -77,6 +77,13 @@ const verifyToken = async (req, res, next) => {
       });
     }
 
+    // Prevent unverified accounts from accessing protected routes
+    if (req.user.isEmailVerified === false) {
+      return res.status(403).json({
+        message: 'Please verify your email address before accessing this resource.',
+      });
+    }
+
     next();
   } catch (error) {
     console.error('Token verification failed:', error.message);

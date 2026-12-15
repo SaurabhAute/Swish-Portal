@@ -10,8 +10,7 @@ const ForgotPassword = () => {
   const [email, setEmail] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-  const [successData, setSuccessData] = useState(null);
-  const [copied, setCopied] = useState(false);
+  const [submittedMessage, setSubmittedMessage] = useState('');
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -24,19 +23,14 @@ const ForgotPassword = () => {
     setError('');
     try {
       const data = await authService.forgotPassword(email);
-      setSuccessData(data);
+      setSubmittedMessage(
+        data?.message ||
+          'If an account with that email exists, password reset instructions have been sent.'
+      );
     } catch (err) {
       setError(err.response?.data?.message || 'Failed to request password reset');
     } finally {
       setLoading(false);
-    }
-  };
-
-  const copyToken = () => {
-    if (successData?.resetToken) {
-      navigator.clipboard.writeText(successData.resetToken);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
     }
   };
 
@@ -58,7 +52,7 @@ const ForgotPassword = () => {
             <p>Enter your email to receive a password reset token</p>
           </div>
 
-          {!successData ? (
+          {!submittedMessage ? (
             <form onSubmit={handleSubmit}>
               <AuthInput
                 id="email"
@@ -75,7 +69,7 @@ const ForgotPassword = () => {
               {error && <div className="error-banner">{error}</div>}
 
               <AuthButton type="submit" isLoading={loading}>
-                Send Reset Token
+                Send Reset Instructions
               </AuthButton>
             </form>
           ) : (
@@ -91,46 +85,16 @@ const ForgotPassword = () => {
                   fontSize: '0.9rem',
                 }}
               >
-                ✓ Reset token generated successfully!
-              </div>
-
-              <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', marginBottom: '0.75rem' }}>
-                For development and testing, here is your generated token:
-              </p>
-
-              <div
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  background: 'rgba(0,0,0,0.5)',
-                  border: '1px solid var(--border)',
-                  borderRadius: '8px',
-                  padding: '0.6rem 0.8rem',
-                  fontFamily: 'monospace',
-                  fontSize: '0.8rem',
-                  wordBreak: 'break-all',
-                  marginBottom: '1rem',
-                  gap: '0.5rem',
-                }}
-              >
-                <span style={{ flex: 1 }}>{successData.resetToken}</span>
-                <button
-                  type="button"
-                  onClick={copyToken}
-                  className="btn-outline"
-                  style={{ padding: '0.25rem 0.6rem', fontSize: '0.75rem' }}
-                >
-                  {copied ? 'Copied!' : 'Copy'}
-                </button>
+                {submittedMessage}
               </div>
 
               <button
                 type="button"
                 className="btn-primary"
-                onClick={() => navigate(`/reset-password/${successData.resetToken}`)}
+                onClick={() => navigate('/reset-password')}
                 style={{ width: '100%', marginBottom: '1rem' }}
               >
-                Proceed to Reset Password →
+                Have a reset token? Reset Password →
               </button>
             </div>
           )}

@@ -8,6 +8,8 @@ import PostUpload from './pages/PostUpload';
 import Profile from './pages/Profile';
 import ForgotPassword from './pages/ForgotPassword';
 import ResetPassword from './pages/ResetPassword';
+import VerifyEmail from './pages/VerifyEmail';
+import ApproveLogin from './pages/ApproveLogin';
 import './index.css';
 import Explore from './pages/Explore';
 import AdminRoute from './routes/AdminRoute';
@@ -21,6 +23,8 @@ function App() {
           {/* Public Routes */}
           <Route path="/login" element={<Login />} />
           <Route path="/register" element={<Register />} />
+          <Route path="/verify-email" element={<VerifyEmail />} />
+          <Route path="/approve-login" element={<ApproveLogin />} />
           <Route path="/forgot-password" element={<ForgotPassword />} />
           <Route path="/reset-password/:token" element={<ResetPassword />} />
           <Route path="/reset-password" element={<ResetPassword />} />
