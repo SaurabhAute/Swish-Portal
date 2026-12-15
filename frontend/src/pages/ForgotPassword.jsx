@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import AuthInput from '../components/AuthInput';
 import AuthButton from '../components/AuthButton';
 import SwishLogo from '../components/SwishLogo';
+import TurnstileWidget from '../components/TurnstileWidget';
 import { authService } from '../services/api';
 
 const ForgotPassword = () => {
@@ -11,6 +12,7 @@ const ForgotPassword = () => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [submittedMessage, setSubmittedMessage] = useState('');
+  const [turnstileToken, setTurnstileToken] = useState('');
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -19,10 +21,15 @@ const ForgotPassword = () => {
       return;
     }
 
+    if (import.meta.env.VITE_TURNSTILE_SITE_KEY && !turnstileToken) {
+      setError('Please complete the human verification check.');
+      return;
+    }
+
     setLoading(true);
     setError('');
     try {
-      const data = await authService.forgotPassword(email);
+      const data = await authService.forgotPassword(email, turnstileToken);
       setSubmittedMessage(
         data?.message ||
           'If an account with that email exists, password reset instructions have been sent.'
@@ -64,6 +71,14 @@ const ForgotPassword = () => {
                   setEmail(e.target.value);
                   setError('');
                 }}
+              />
+
+              <TurnstileWidget
+                onVerify={(token) => {
+                  setTurnstileToken(token);
+                  setError('');
+                }}
+                onExpire={() => setTurnstileToken('')}
               />
 
               {error && <div className="error-banner">{error}</div>}

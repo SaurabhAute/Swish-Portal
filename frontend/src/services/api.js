@@ -82,8 +82,11 @@ export const authService = {
     return response.data;
   },
 
-  forgotPassword: async (email) => {
-    const response = await api.post('/auth/forgot-password', { email });
+  forgotPassword: async (email, turnstileToken) => {
+    const response = await api.post('/auth/forgot-password', {
+      email,
+      ...(turnstileToken ? { turnstileToken } : {}),
+    });
     return response.data;
   },
 

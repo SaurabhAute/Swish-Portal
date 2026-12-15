@@ -4,6 +4,7 @@ import AuthInput from '../components/AuthInput';
 import PasswordInput from '../components/PasswordInput';
 import AuthButton from '../components/AuthButton';
 import SwishLogo from '../components/SwishLogo';
+import TurnstileWidget from '../components/TurnstileWidget';
 import { useAuth } from '../context/AuthContext';
 import { authService } from '../services/api';
 
@@ -15,6 +16,7 @@ const Login = () => {
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
   const [error, setError] = useState('');
+  const [turnstileToken, setTurnstileToken] = useState('');
   const [requiresVerification, setRequiresVerification] = useState(false);
   const [approvalPollId, setApprovalPollId] = useState('');
   const [approvalMessage, setApprovalMessage] = useState('');
@@ -62,10 +64,18 @@ const Login = () => {
       setError('Please fill in all fields');
       return;
     }
+
+    if (import.meta.env.VITE_TURNSTILE_SITE_KEY && !turnstileToken) {
+      setError('Please complete the human verification check.');
+      return;
+    }
     
     setLoading(true);
     setRequiresVerification(false);
-    const result = await login(formData);
+    const result = await login({
+      ...formData,
+      ...(turnstileToken ? { turnstileToken } : {}),
+    });
     setLoading(false);
 
     if (result.success) {
@@ -193,6 +203,14 @@ const Login = () => {
                     Forgot password?
                   </Link>
                 </div>
+
+                <TurnstileWidget
+                  onVerify={(token) => {
+                    setTurnstileToken(token);
+                    setError('');
+                  }}
+                  onExpire={() => setTurnstileToken('')}
+                />
 
                 {error && <div className="error-banner">{error}</div>}
                 {requiresVerification && (

@@ -4,6 +4,7 @@ import AuthInput from '../components/AuthInput';
 import PasswordInput from '../components/PasswordInput';
 import AuthButton from '../components/AuthButton';
 import SwishLogo from '../components/SwishLogo';
+import TurnstileWidget from '../components/TurnstileWidget';
 import { useAuth } from '../context/AuthContext';
 
 const Register = () => {
@@ -20,6 +21,7 @@ const Register = () => {
   });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [turnstileToken, setTurnstileToken] = useState('');
 
   const handleChange = (e) => {
     setFormData({ ...formData, [e.target.id]: e.target.value });
@@ -49,13 +51,19 @@ const Register = () => {
       return;
     }
     
+    if (import.meta.env.VITE_TURNSTILE_SITE_KEY && !turnstileToken) {
+      setError('Please complete the human verification check.');
+      return;
+    }
+
     setLoading(true);
     const payload = {
       firstName: formData.firstName,
       lastName: formData.lastName,
       email: formData.email,
       password: formData.password,
-      ...(formData.inviteCode.trim() ? { inviteCode: formData.inviteCode.trim() } : {})
+      ...(formData.inviteCode.trim() ? { inviteCode: formData.inviteCode.trim() } : {}),
+      ...(turnstileToken ? { turnstileToken } : {}),
     };
 
     const result = await register(payload);
@@ -139,6 +147,14 @@ const Register = () => {
               placeholder="Enter campus invite code"
               value={formData.inviteCode}
               onChange={handleChange}
+            />
+
+            <TurnstileWidget
+              onVerify={(token) => {
+                setTurnstileToken(token);
+                setError('');
+              }}
+              onExpire={() => setTurnstileToken('')}
             />
 
             {error && <div className="error-banner">{error}</div>}

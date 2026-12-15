@@ -16,6 +16,7 @@ const verifyToken = require('../middleware/verifyToken');
 const { resetAllRateLimiters } = require('../middleware/rateLimiter');
 const { setMailerTransport, resetMailerTransport } = require('../services/mailer');
 const { setGoogleTokenVerifier, resetGoogleTokenVerifier } = require('../services/googleAuth');
+const { setTurnstileVerifier, resetTurnstileVerifier } = require('../middleware/verifyTurnstile');
 const { hashSha256 } = require('../utils/authHelpers');
 
 function dispatch(router, { method = 'GET', url = '/', headers = {}, body = {}, ip = '127.0.0.1' }) {
@@ -771,9 +772,37 @@ async function runTests() {
       assert.strictEqual(existingDoc.googleId, 'g-student-1');
       assert.strictEqual(existingDoc.trustedDevices.length, 1);
     });
+
+    // ── Cloudflare Turnstile ─────────────────────────────────────────────────
+    await test('Turnstile: missing token returns 400, failed check returns 403, valid token proceeds', async () => {
+      User.findOne = async () => null;
+      setTurnstileVerifier(async (token) => ({ success: token === 'good-turnstile-token' }));
+
+      const missingRes = await dispatch(authRoutes, {
+        method: 'POST',
+        url: '/forgot-password',
+        body: { email: 'alice@campus.edu' },
+      });
+      assert.strictEqual(missingRes.status, 400);
+
+      const failedRes = await dispatch(authRoutes, {
+        method: 'POST',
+        url: '/forgot-password',
+        body: { email: 'alice@campus.edu', turnstileToken: 'bad-token' },
+      });
+      assert.strictEqual(failedRes.status, 403);
+
+      const okRes = await dispatch(authRoutes, {
+        method: 'POST',
+        url: '/forgot-password',
+        body: { email: 'alice@campus.edu', turnstileToken: 'good-turnstile-token' },
+      });
+      assert.strictEqual(okRes.status, 200);
+    });
   } finally {
     resetMailerTransport();
     resetGoogleTokenVerifier();
+    resetTurnstileVerifier();
     User.findOne = origUserFindOne;
     User.findById = origUserFindById;
     User.create = origUserCreate;

@@ -60,6 +60,7 @@ Authentication in Swish Portal combines campus verification, email OTP activatio
 - `MAIL_DEV_LOG` (`true` logs non-sensitive delivery notice locally in non-production; never logs codes or tokens)
 - `LOGIN_APPROVAL` (`true` by default; set `false` for local testing only)
 - `GOOGLE_CLIENT_ID` (backend) and `VITE_GOOGLE_CLIENT_ID` (frontend) for "Continue with Google"
+- `TURNSTILE_SECRET_KEY` (backend) and `VITE_TURNSTILE_SITE_KEY` (frontend) for Cloudflare Turnstile bot protection on Register, Login, Resend Code, and Forgot Password (optional; skipped when unset)
 - `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `ADMIN_FIRST_NAME`, `ADMIN_LAST_NAME` (for `npm run seed:admin`)
 
 ---
@@ -76,4 +77,5 @@ Authentication in Swish Portal combines campus verification, email OTP activatio
 - **Real MongoDB Atlas database** — `backend/tests/auth.test.js` runs offline against mocked Mongoose models (`week2_person1.test.js` requires a live `MONGO_URI` and was not run).
 - **End-to-end browser UI flow** for `/register` -> `/verify-email`, `/login` polling, and `/approve-login` — verified via `eslint` and `vite build`, not live browser clicks.
 - **Sign in with Google live OAuth popup** — backend `POST /api/auth/google` was tested offline with a mocked token verifier; live Google OAuth requires `GOOGLE_CLIENT_ID` and `VITE_GOOGLE_CLIENT_ID`.
+- **Cloudflare Turnstile live widget & Cloudflare Proxy / WAF** — Turnstile middleware (`verifyTurnstile`) was tested offline with a mocked verifier; live challenge & WAF require Cloudflare Dashboard setup (`TURNSTILE_SECRET_KEY`, `VITE_TURNSTILE_SITE_KEY`, and proxied custom domain).
 - **Authenticator app (TOTP)** — not implemented.

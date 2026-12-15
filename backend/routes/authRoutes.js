@@ -15,6 +15,7 @@ const {
 } = require('../controllers/authController');
 const verifyToken = require('../middleware/verifyToken');
 const { createRateLimiter } = require('../middleware/rateLimiter');
+const { verifyTurnstile } = require('../middleware/verifyTurnstile');
 
 const loginLimiter = createRateLimiter({
   windowMs: 15 * 60 * 1000,
@@ -66,14 +67,14 @@ const passwordResetLimiter = createRateLimiter({
 });
 
 // Public routes
-router.post('/register', registerLimiter, register);
+router.post('/register', registerLimiter, verifyTurnstile, register);
 router.post('/verify-email', verifyEmailLimiter, verifyEmail);
-router.post('/resend-code', resendCodeLimiter, resendCode);
-router.post('/login', loginLimiter, login);
+router.post('/resend-code', resendCodeLimiter, verifyTurnstile, resendCode);
+router.post('/login', loginLimiter, verifyTurnstile, login);
 router.post('/google', loginLimiter, googleLogin);
 router.post('/login-approval', loginApprovalLimiter, respondLoginApproval);
 router.post('/login-status', loginStatusLimiter, getLoginStatus);
-router.post('/forgot-password', passwordResetLimiter, forgotPassword);
+router.post('/forgot-password', passwordResetLimiter, verifyTurnstile, forgotPassword);
 router.post('/reset-password/:token', passwordResetLimiter, resetPassword);
 
 // Protected routes
