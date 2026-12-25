@@ -149,7 +149,7 @@ const getRemovedPosts = async (req, res) => {
 const updateReportStatus = async (req, res) => {
   try {
     const { id } = req.params;
-    const { status } = req.body;
+    const { status } = req.body || {};
 
     if (!mongoose.Types.ObjectId.isValid(id)) {
       return res.status(400).json({
@@ -269,7 +269,7 @@ const getAllUsers = async (req, res) => {
 const updateUserStatus = async (req, res) => {
   try {
     const { id } = req.params;
-    const { isDisabled } = req.body;
+    const { isDisabled } = req.body || {};
 
     if (!mongoose.Types.ObjectId.isValid(id)) {
       return res.status(400).json({
@@ -315,11 +315,8 @@ const updateUserStatus = async (req, res) => {
         ? 'User account disabled successfully'
         : 'User account reactivated successfully',
       user: {
-        _id: user._id,
-        name: publicUser(user).name,
-        role: user.role,
+        ...publicUser(user),
         isDisabled: user.isDisabled,
-        profile: user.profile,
       },
     });
   } catch (error) {

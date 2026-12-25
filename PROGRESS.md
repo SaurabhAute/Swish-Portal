@@ -4,5 +4,5 @@
 - [x] Lint and branch audit
 - [x] Reports
 - [x] Restore
-- [ ] Admin tests
+- [x] Admin tests
 - [ ] Docs
