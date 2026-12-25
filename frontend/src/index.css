@@ -325,40 +325,9 @@ small,
   color: var(--accent);
   font-weight: 800;
 }
-details {
-  border-top: 1px solid var(--border);
-  padding-block: 1rem;
-}
-summary {
-  font: 750 1.4rem/1.6 var(--display);
-}
-details p {
-  max-width: 60ch;
-}
 .home .closing h2 {
   color: var(--accent);
   font-size: 11vw !important;
-}
-@media (min-width: 760px) and (prefers-reduced-motion: no-preference) {
-  .home h1 span {
-    animation: rise 0.6s ease-out calc(var(--i) * 65ms) backwards;
-  }
-  @keyframes rise {
-    from {
-      transform: translateY(15%);
-      opacity: 0;
-    }
-  }
-  @supports (animation-timeline: view()) {
-    .story article {
-      animation: rise linear both;
-      animation-timeline: view();
-      animation-range: entry 0% entry 35%;
-    }
-    .story article:focus-within {
-      animation: none;
-    }
-  }
 }
 .auth-layout {
   min-height: 100svh;

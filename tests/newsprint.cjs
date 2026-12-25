@@ -90,6 +90,54 @@ test('Newsprint ' + slice + ' ' + engine, async (t) => {
   await go('/');
   if (slice === 'A' || slice === 'all') {
     await scan('home');
+    assert.equal(await loc('.curtain').isVisible(), false);
+    assert.equal(await loc('#how.pinned').count(), 0);
+    if (engine === 'chromium') {
+      await p.emulateMedia({ reducedMotion: 'no-preference' });
+      await p.setViewportSize({ width: 1280, height: 720 });
+      await p.reload();
+      await loc('.curtain').waitFor();
+      await p.waitForFunction(
+        () =>
+          parseInt(
+            getComputedStyle(document.querySelector('.curtain b')).getPropertyValue('--count'),
+          ) > 0,
+      );
+      await loc('.curtain').waitFor({ state: 'hidden' });
+      await loc('#how.pinned').waitFor();
+      await p.evaluate(() => scrollTo(0, 200));
+      await p.waitForFunction(() =>
+        document.querySelector('h1 span').style.transform.includes('translate3d(-'),
+      );
+      await click('header a[href="#how"]');
+      await p.evaluate(() => scrollBy(0, 400));
+      await p.waitForTimeout(100);
+      const translation = await loc('.story').evaluate(
+        (el) => new DOMMatrix(getComputedStyle(el).transform).m41,
+      );
+      assert.ok(translation < -270, 'walkthrough must move horizontally');
+      await loc('.story article:nth-child(5) button').focus();
+      await p.waitForFunction(() => {
+        const rect = document.activeElement.getBoundingClientRect();
+        return rect.left >= 0 && rect.right <= innerWidth;
+      });
+      await click('header a[href="#safe"]');
+      await loc('.safety-card').focus();
+      await p.keyboard.press('Enter');
+      await loc('.safety-card[aria-expanded=true] .back').waitFor();
+      await p.keyboard.press('Escape');
+      assert.equal(await loc('.safety-card').getAttribute('aria-expanded'), 'false');
+      await click('.ticker button');
+      assert.equal(
+        await loc('.ticker-strip').evaluate((el) => getComputedStyle(el).animationPlayState),
+        'paused',
+      );
+      await p.setViewportSize({ width: 390, height: 844 });
+      await loc('#how.pinned').waitFor({ state: 'detached' });
+      await p.emulateMedia({ reducedMotion: 'reduce' });
+      await p.setViewportSize({ width: 1440, height: 900 });
+      await go('/');
+    }
     if (engine === 'webkit') await loc('.skip-link').focus();
     else await p.keyboard.press('Tab');
     assert.equal(await p.evaluate(() => document.activeElement.className), 'skip-link');

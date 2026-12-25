@@ -1,6 +1,70 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../context/useAuth';
+
+import useHomeMotion from './useHomeMotion';
+import '../styles/motion.css';
+
+function Ticker() {
+  const [paused, setPaused] = useState(false);
+  const words = ['Campus only', 'Photo first', 'Verified students', 'Moderated', 'Nothing but net'];
+  return (
+    <div className="ticker">
+      <div
+        aria-hidden="true"
+        className="ticker-strip"
+        style={{ animationPlayState: paused ? 'paused' : 'running' }}
+      >
+        {[0, 1].map((copy) => (
+          <div key={copy}>
+            {words.map((word) => (
+              <span key={word}>{word}</span>
+            ))}
+          </div>
+        ))}
+      </div>
+      <button type="button" onClick={() => setPaused(!paused)}>
+        {paused ? 'Play' : 'Pause'} ticker
+      </button>
+    </div>
+  );
+}
+
+function SafetyCard({ title, hint, children }) {
+  const [open, setOpen] = useState(false);
+  const [preview, setPreview] = useState(false);
+  return (
+    <button
+      type="button"
+      className="safety-card"
+      aria-expanded={open || preview}
+      onPointerEnter={(e) => {
+        if (e.pointerType === 'mouse') setPreview(true);
+      }}
+      onPointerLeave={() => setPreview(false)}
+      onClick={() => {
+        setPreview(false);
+        setOpen(!open);
+      }}
+      onKeyDown={(e) => {
+        if (e.key === 'Escape') {
+          setOpen(false);
+          setPreview(false);
+        }
+      }}
+    >
+      <span className="face">
+        <small>Safety</small>
+        <strong>{title}</strong>
+        <span>{hint}</span>
+      </span>
+      <span className="face back">
+        <strong>{title}</strong>
+        {children}
+      </span>
+    </button>
+  );
+}
 
 function Walkthrough() {
   const [caption, setCaption] = useState('Library roof at golden hour.');
@@ -108,27 +172,33 @@ function Walkthrough() {
   ];
   return (
     <section id="how">
-      <h2>
-        A day
-        <br />
-        on Swish
-      </h2>
-      <p>Try these examples. Everything stays on this page.</p>
-      <div className="story">
-        {steps.map(([name, title, body], i) => (
-          <article key={name}>
-            <small>
-              0{i + 1} / {name}
-            </small>
-            <h3>{title}</h3>
-            {body}
-          </article>
-        ))}
+      <div className="stage">
+        <h2>
+          A day <br />
+          on Swish
+        </h2>
+        <p>Try these examples. Everything stays on this page.</p>
+        <div className="story">
+          {steps.map(([name, title, body], i) => (
+            <article key={name}>
+              <small>
+                0{i + 1} / {name}
+              </small>
+              <h3>{title}</h3>
+              {body}
+            </article>
+          ))}
+        </div>
+        <div className="progress" aria-hidden="true">
+          <i />
+        </div>
       </div>
     </section>
   );
 }
 export default function Home() {
+  const root = useRef(null);
+  useHomeMotion(root);
   const { isAuthenticated, loading } = useAuth();
   const signedIn = isAuthenticated || loading;
   const join = (label) => (
@@ -137,7 +207,13 @@ export default function Home() {
     </Link>
   );
   return (
-    <div className="home" id="top">
+    <div className="home" id="top" ref={root}>
+      {!window.location.hash && (
+        <div className="curtain" aria-hidden="true">
+          <small>Loading Swish</small>
+          <b />
+        </div>
+      )}
       <a className="skip-link" href="#main-content">
         Skip to main content
       </a>
@@ -157,7 +233,7 @@ export default function Home() {
           <h1 aria-label="Swish">
             {[...'SWISH'].map((letter, i) => (
               <span key={i} style={{ '--i': i }}>
-                {letter}
+                <i>{letter}</i>
               </span>
             ))}
           </h1>
@@ -174,31 +250,31 @@ export default function Home() {
           </div>
         </section>
         <Walkthrough />
+        <Ticker />
         <section id="safe">
           <h2>
             Private
             <br />
             by design
           </h2>
-          {[
-            [
-              'Campus access',
-              'Verify your email with a one-time code. Your campus controls eligible domains and invites.',
-            ],
-            [
-              'Your profile',
-              'Students can see your name, photo and bio. Your email and phone stay off your public profile.',
-            ],
-            [
-              'Community reports',
-              'Report a post from your feed. Campus admins can review the reason and remove the post.',
-            ],
-          ].map(([title, detail]) => (
-            <details key={title}>
-              <summary>{title}</summary>
-              <p>{detail}</p>
-            </details>
-          ))}
+          <p>Hover or tap a card for details.</p>
+          <div className="safety-grid">
+            <SafetyCard title="Campus verified" hint="Campus email or invite code">
+              Verify your email with a one-time code. Your campus chooses which email domains and
+              invite codes can join.
+            </SafetyCard>
+            <SafetyCard title="New sign-ins" hint="Confirm by email">
+              When you sign in on a new device, Swish may ask you to approve the login from your
+              inbox.
+            </SafetyCard>
+            <SafetyCard title="Your profile" hint="You choose what to share">
+              Students can see your name, photo and bio. Your email and phone stay off your public
+              profile.
+            </SafetyCard>
+            <SafetyCard title="Moderated" hint="Report a post">
+              Report a post from your feed. Campus admins can review the reason and remove the post.
+            </SafetyCard>
+          </div>
         </section>
         <section className="closing">
           <h2>

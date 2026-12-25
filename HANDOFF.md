@@ -311,7 +311,7 @@ This section documents the completed Engagement slice covering likes (FR-05, AC-
 
 ## Run 2 — Newsprint
 
-The public homepage at `/` uses local walkthrough state. Session refresh starts when the visitor leaves home. The protected feed remains at `/dashboard`. Direct links require the host to serve the SPA entry for non-API routes. The walkthrough follows normal document order, with optional motion on larger screens.
+The public homepage at `/` uses local walkthrough state. Session refresh starts when the visitor leaves home. The protected feed remains at `/dashboard`. Direct links require the host to serve the SPA entry for non-API routes. The walkthrough moves sideways as you scroll on wide, hover-capable screens when the cards fit. Narrow screens, touch devices and reduced motion keep normal document flow. The opening counter, wordmark split and ticker respect reduced motion. Use the pause button to stop the ticker.
 
 Shared color, spacing and type tokens live at the top of `frontend/src/index.css`. The locally served Latin variable fonts in `frontend/public/fonts` come from Fontsource (Archivo and Inter, with OFL licenses). Admin styles use the same tokens in `styles/moderation.css`. No runtime dependencies or backend settings changed. The PR trigger includes the Run 1 branch so the stacked PR runs both CI jobs.
 
