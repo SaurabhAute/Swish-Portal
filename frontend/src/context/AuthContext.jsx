@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { authService } from '../services/api';
 
 import { useLocation } from 'react-router-dom';
@@ -116,10 +116,10 @@ export const AuthProvider = ({ children }) => {
     setIsAuthenticated(false);
   };
 
-  const updateUser = (updatedUser) => {
+  const updateUser = useCallback((updatedUser) => {
     setUser(updatedUser);
     writeCachedUser(updatedUser);
-  };
+  }, []);
 
   const refreshUser = async () => {
     try {
