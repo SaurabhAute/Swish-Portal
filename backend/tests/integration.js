@@ -38,7 +38,7 @@ after(async () => {
 async function person(data = {}) {
   const _id = new mongoose.Types.ObjectId();
   await User.collection.insertOne({
-    _id, email: _id + '@example.com', role: 'user', isEmailVerified: true,
+    _id, email: _id + '@example.com', role: 'user', passwordHash: 'fixture-only', isEmailVerified: true,
     profile: { firstName: 'Alice', lastName: 'Campus', phone: 'private' }, ...data,
   });
   return { id: String(_id), token: jwt.sign({ id: String(_id) }, process.env.JWT_SECRET) };

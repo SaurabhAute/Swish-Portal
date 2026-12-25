@@ -1,5 +1,5 @@
 - [x] Public users and offline tests
-- [ ] Hardening
+- [x] Hardening
 - [ ] Active users
 - [ ] Lint and branch audit
 - [ ] Reports

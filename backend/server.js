@@ -1,4 +1,5 @@
 const express = require('express');
+const helmet = require('helmet');
 const cors = require('cors');
 const dotenv = require('dotenv');
 const connectDB = require('./config/db');
@@ -15,6 +16,7 @@ if (!process.env.JWT_SECRET || !process.env.JWT_SECRET.trim()) {
 // Initialize express app
 const app = express();
 app.set('trust proxy', 1);
+app.use(helmet());
 
 // ── Middleware ─────────────────────────────────────────────
 const allowedOrigins = (process.env.FRONTEND_URL || 'http://localhost:5173')
@@ -36,8 +38,12 @@ app.use(
     allowedHeaders: ['Content-Type', 'Authorization', 'X-Device-Id'],
   })
 );
-app.use(express.json({ limit: '10mb' }));
-app.use(express.urlencoded({ extended: true, limit: '10mb' }));
+app.put(['/api/users/profile', '/api/users/me'],
+  express.json({ limit: '4mb' }),
+  express.urlencoded({ extended: true, limit: '4mb' })
+);
+app.use(express.json({ limit: '100kb' }));
+app.use(express.urlencoded({ extended: true, limit: '100kb' }));
 
 // ── Routes ────────────────────────────────────────────────
 app.use('/api/auth', require('./routes/authRoutes'));
@@ -61,6 +67,8 @@ app.use((req, res) => {
 
 // ── Global error handler ──────────────────────────────────
 app.use((err, req, res, next) => {
+  if (err.type === 'entity.too.large') return res.status(413).json({ message: 'Request body too large' });
+  if (err.type === 'entity.parse.failed') return res.status(400).json({ message: 'Invalid request body' });
   console.error('Unhandled error:', err.stack);
   res.status(500).json({ message: 'Internal server error' });
 });
