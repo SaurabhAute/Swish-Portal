@@ -1,3 +1,4 @@
+const { activeUserFilter } = require('../utils/activeUsers');
 const { fields, publicUser, summary, nameFilter, userLimit } = require('../utils/publicUser');
 
 const Post = require('../models/Post');
@@ -17,13 +18,14 @@ const getTrendingPosts = async (req, res) => {
       .limit(candidateLimit)
       .populate({
         path: 'authorId',
+        match: activeUserFilter(),
         select: fields,
       })
       .lean();
 
     const currentUserId = req.user._id || req.user.id;
 
-    const trending = posts
+    const trending = posts.filter(post => post.authorId)
       .sort((a, b) => {
         const scoreA = (a.likes?.length || 0) * 2 +
           Math.max(0, 24 - (Date.now() - new Date(a.createdAt).getTime()) / 3600000);
@@ -65,6 +67,7 @@ const getSuggestedUsers = async (req, res) => {
     const limit = userLimit(req.query.limit);
 
     const query = {
+      ...activeUserFilter(),
       _id: { $ne: currentUserId },
     };
 

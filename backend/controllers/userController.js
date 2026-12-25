@@ -1,3 +1,4 @@
+const { activeUserFilter } = require('../utils/activeUsers');
 const { fields, publicUser, nameFilter, userLimit } = require('../utils/publicUser');
 const mongoose = require('mongoose');
 const User = require('../models/User');
@@ -170,7 +171,7 @@ const getUserById = async (req, res) => {
 const getAllUsers = async (req, res) => {
   try {
     const { search, limit = 20, page = 1 } = req.query;
-    const query = nameFilter(search);
+    const query = { ...activeUserFilter(), ...nameFilter(search) };
 
     const parsedLimit = userLimit(limit);
     const parsedPage = Math.max(1, parseInt(page, 10) || 1);

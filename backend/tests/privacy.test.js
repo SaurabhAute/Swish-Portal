@@ -34,3 +34,16 @@ test('literal name search and bounded pagination', async () => {
     }
   }
 });
+
+test('disabled users are absent from discovery, search and trending', async () => {
+  const viewer = await person();
+  const disabled = await person({ isDisabled: true, profile: { firstName: 'Hidden' } });
+  await post(disabled);
+  for (const path of ['users', 'explore/users', 'explore/trending']) {
+    for (const search of ['', 'Hidden']) {
+      const res = await call(viewer, path).query({ search }).expect(200);
+      assert.ok(!res.text.includes(disabled.id));
+      assert.doesNotMatch(res.text, /Hidden/);
+    }
+  }
+});
