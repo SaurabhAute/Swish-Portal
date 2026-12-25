@@ -1,7 +1,7 @@
 - [x] Public users and offline tests
 - [x] Hardening
 - [x] Active users
-- [ ] Lint and branch audit
+- [x] Lint and branch audit
 - [ ] Reports
 - [ ] Restore
 - [ ] Admin tests
