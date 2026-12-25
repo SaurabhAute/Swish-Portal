@@ -293,6 +293,12 @@ export const adminService = {
     return response.data;
   },
 
+  getRemovedPosts: async page =>
+    (await api.get('/admin/posts/removed', { params: { page } })).data,
+
+  restorePost: async (id, note) =>
+    (await api.patch('/admin/posts/' + id + '/restore', { note })).data,
+
   // Remove a post
   removePost: async (postId) => {
     const response = await api.patch(

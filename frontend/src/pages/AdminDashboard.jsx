@@ -1,6 +1,7 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { adminService } from '../services/api';
+import '../styles/moderation.css';
 import Navbar from '../components/Navbar';
 
 const AdminDashboard = () => {
@@ -15,6 +16,24 @@ const AdminDashboard = () => {
   const [loading, setLoading] = useState(true);
 const [error, setError] = useState('');
 const [actionMessage, setActionMessage] = useState('');
+
+  const [removedTab, setRemovedTab] = useState(false);
+  const [removed, setRemoved] = useState({ posts: [], page: 1 });
+  const [busy, setBusy] = useState(false);
+
+  const showRemoved = async (page = 1) => {
+    setBusy(true);
+    setError('');
+    try {
+      const data = await adminService.getRemovedPosts(page);
+      setRemoved({ ...data, page });
+      setRemovedTab(true);
+    } catch (err) {
+      setError(err.response?.data?.message || 'Unable to load removed posts.');
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const [reports, setReports] = useState([]);
   // User management states
@@ -126,6 +145,20 @@ const loadUsers = useCallback(async (search = '') => {
       active = false;
     };
   }, []);
+
+  const restore = async id => {
+    setBusy(true);
+    try {
+      await adminService.restorePost(id);
+      setActionMessage('Post restored.');
+      await loadDashboard();
+      await showRemoved(removed.posts.length === 1 ? Math.max(1, removed.page - 1) : removed.page);
+    } catch (err) {
+      setError(err.response?.data?.message || 'Unable to restore post.');
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const handleRemovePost = async (postId) => {
     const confirmed = window.confirm(
@@ -399,6 +432,27 @@ const handleUserStatus = async (userId, isDisabled) => {
   </div>
 )}
 
+      <nav className="moderation" aria-label="Post moderation">
+        <button aria-pressed={!removedTab} disabled={busy} onClick={() => setRemovedTab(false)}>Reports</button>
+        <button aria-pressed={removedTab} disabled={busy} onClick={() => showRemoved()}>Removed posts</button>
+      </nav>
+      {removedTab ? (
+        <section className="moderation">
+          <h2>Removed posts</h2>
+          {!removed.posts.length && <p>No removed posts.</p>}
+          {removed.posts.map(item => (
+            <article key={item._id}>
+              <img src={item.imageUrl} alt="Removed post" />
+              <p>{item.caption}</p>
+              {item.removedAt && <p>{new Date(item.removedAt).toLocaleString()}</p>}
+              {item.removalReason && <p>{item.removalReason}</p>}
+              <button disabled={busy} onClick={() => restore(item._id)}>Restore</button>
+            </article>
+          ))}
+          {removed.page > 1 && <button disabled={busy} onClick={() => showRemoved(removed.page - 1)}>Previous</button>}
+          {removed.hasMore && <button disabled={busy} onClick={() => showRemoved(removed.page + 1)}>Next</button>}
+        </section>
+      ) : <>
       <h2 style={{ marginTop: '40px' }}>
         Reported Content
       </h2>
@@ -557,6 +611,7 @@ const handleUserStatus = async (userId, isDisabled) => {
           );
         })
       )}
+      </>}
       </main>
     </div>
   );

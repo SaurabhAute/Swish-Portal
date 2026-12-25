@@ -31,6 +31,10 @@ const postSchema = new mongoose.Schema(
       type: Number,
       default: 0,
     },
+    removedAt: Date,
+    removedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+    removalReason: { type: String, maxlength: 300 },
+    restoreNote: { type: String, maxlength: 300, select: false },
     isRemoved: {
       type: Boolean,
       default: false,

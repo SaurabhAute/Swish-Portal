@@ -4,7 +4,6 @@ const mongoose = require('mongoose');
 
 const Report = require('../models/Report');
 const Post = require('../models/Post');
-const Comment = require('../models/Comment');
 const User = require('../models/User');
 const CampusSettings = require('../models/CampusSettings');
 const InviteCode = require('../models/InviteCode');
@@ -93,50 +92,56 @@ const getReports = async (req, res) => {
   }
 };
 
-// 2. Remove a post (soft removal)
-const removePost = async (req, res) => {
+// Comment routes check the parent post, preserving individual moderation decisions.
+const changeRemoval = removing => async (req, res) => {
   try {
     const { id } = req.params;
-
-    if (!mongoose.Types.ObjectId.isValid(id)) {
-      return res.status(400).json({
-        message: 'Invalid post ID',
-      });
+    const { removalReason, reason, note } = req.body || {};
+    const text = removing ? (removalReason ?? reason) : note;
+    if (!mongoose.isObjectIdOrHexString(id)) {
+      return res.status(400).json({ message: 'Invalid post ID' });
+    }
+    if (text !== undefined && (typeof text !== 'string' || text.length > 300)) {
+      return res.status(400).json({ message: 'Enter at most 300 characters' });
     }
 
-    const post = await Post.findById(id);
-
-    if (!post) {
-      return res.status(404).json({
-        message: 'Post not found',
-      });
+    const update = removing ? {
+      $set: { isRemoved: true, removedAt: new Date(), removedBy: req.user.id, removalReason: text?.trim() || '' },
+      $unset: { restoreNote: 1 },
+    } : {
+      $set: { isRemoved: false, restoreNote: text?.trim() || '' },
+      $unset: { removedAt: 1, removedBy: 1, removalReason: 1 },
+    };
+    const result = await Post.updateOne(
+      { _id: id, isRemoved: removing ? { $ne: true } : true }, update
+    );
+    if (!result.matchedCount) {
+      if (!await Post.exists({ _id: id })) return res.status(404).json({ message: 'Post not found' });
+      return res.status(400).json({ message: removing ? 'Post already removed' : 'Post is not removed' });
     }
-
-    if (post.isRemoved) {
-      return res.status(400).json({
-        message: 'Post has already been removed',
-      });
-    }
-
-    // Hide the post and its comments in parallel instead of permanently deleting.
-    post.isRemoved = true;
-    await Promise.all([
-      post.save(),
-      Comment.updateMany(
-        { postId: id },
-        { $set: { isRemoved: true } }
-      ),
-    ]);
-
-    return res.status(200).json({
-      message: 'Post removed successfully by admin',
-    });
+    return res.json({ message: removing ? 'Post removed successfully' : 'Post restored successfully' });
   } catch (error) {
-    console.error('removePost error:', error.message);
+    console.error('Post moderation error:', error.message);
+    return res.status(500).json({ message: 'Unable to update post' });
+  }
+};
 
-    return res.status(500).json({
-      message: 'Server error while removing post',
-    });
+const removePost = changeRemoval(true);
+const restorePost = changeRemoval(false);
+
+const getRemovedPosts = async (req, res) => {
+  try {
+    const page = Number(req.query.page ?? 1);
+    if (!Number.isSafeInteger(page) || page < 1) {
+      return res.status(400).json({ message: 'Invalid page' });
+    }
+    const posts = await Post.find({ isRemoved: true })
+      .select('imageUrl caption removedAt removalReason')
+      .sort({ removedAt: -1, _id: -1 }).skip((page - 1) * 20).limit(21).lean();
+    res.json({ posts: posts.slice(0, 20), hasMore: posts.length > 20 });
+  } catch (error) {
+    console.error('getRemovedPosts error:', error.message);
+    res.status(500).json({ message: 'Unable to load removed posts' });
   }
 };
 
@@ -505,6 +510,8 @@ const revokeInviteCode = async (req, res) => {
 module.exports = {
   getReports,
   removePost,
+  restorePost,
+  getRemovedPosts,
   updateReportStatus,
   getDashboardStats,
   getAllUsers,

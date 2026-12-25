@@ -3,6 +3,6 @@
 - [x] Active users
 - [x] Lint and branch audit
 - [x] Reports
-- [ ] Restore
+- [x] Restore
 - [ ] Admin tests
 - [ ] Docs
