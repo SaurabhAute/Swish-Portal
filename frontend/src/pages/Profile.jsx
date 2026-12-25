@@ -213,8 +213,8 @@ const ProfilePage = () => {
   const openFollowModal = async (type, targetUserId, displayName) => {
     const title =
       type === 'followers'
-        ? `${displayName ? displayName + '’s' : ''} Followers`
-        : `${displayName ? displayName + '’s' : ''} Following`;
+        ? `${displayName === 'My' ? 'My' : displayName ? displayName + '’s' : ''} Followers`
+        : `${displayName === 'My' ? 'My' : displayName ? displayName + '’s' : ''} Following`;
 
     setFollowModal({
       isOpen: true,
@@ -424,7 +424,7 @@ const ProfilePage = () => {
                 height="32"
                 viewBox="0 0 24 24"
                 fill="none"
-                stroke="var(--accent-purple)"
+                stroke="var(--green)"
                 strokeWidth="2.5"
                 aria-hidden="true"
               >
@@ -481,7 +481,7 @@ const ProfilePage = () => {
                     </div>
                     {followError && (
                       <div className="follow-error-banner" role="alert">
-                        <span>⚠️ {followError}</span>
+                        <span>{followError}</span>
                       </div>
                     )}
                     {otherUser?.bio && <p className="hero-bio">“{otherUser.bio}”</p>}
@@ -491,21 +491,18 @@ const ProfilePage = () => {
                         type="button"
                         className="meta-tag meta-tag-clickable"
                         onClick={() => openFollowModal('followers', id, otherUser?.name || 'User')}
-                        aria-label={`View ${otherFollowersCount} followers`}
                       >
-                        👥 {otherFollowersCount}{' '}
-                        {otherFollowersCount === 1 ? 'Follower' : 'Followers'}
+                        {otherFollowersCount} {otherFollowersCount === 1 ? 'Follower' : 'Followers'}
                       </button>
                       <button
                         type="button"
                         className="meta-tag meta-tag-clickable"
                         onClick={() => openFollowModal('following', id, otherUser?.name || 'User')}
-                        aria-label={`View ${otherFollowingCount} following`}
                       >
-                        🔗 {otherFollowingCount} Following
+                        {otherFollowingCount} Following
                       </button>
                       <span className="meta-tag">
-                        📸 {otherUserPosts.length} {otherUserPosts.length === 1 ? 'post' : 'posts'}
+                        {otherUserPosts.length} {otherUserPosts.length === 1 ? 'post' : 'posts'}
                       </span>
                     </div>
                   </div>
@@ -576,20 +573,18 @@ const ProfilePage = () => {
                     type="button"
                     className="meta-tag meta-tag-clickable"
                     onClick={() => openFollowModal('followers', currentUserId, 'My')}
-                    aria-label={`View my ${ownFollowersCount} followers`}
                   >
-                    👥 {ownFollowersCount} {ownFollowersCount === 1 ? 'Follower' : 'Followers'}
+                    {ownFollowersCount} {ownFollowersCount === 1 ? 'Follower' : 'Followers'}
                   </button>
                   <button
                     type="button"
                     className="meta-tag meta-tag-clickable"
                     onClick={() => openFollowModal('following', currentUserId, 'My')}
-                    aria-label={`View my ${ownFollowingCount} following`}
                   >
-                    🔗 {ownFollowingCount} Following
+                    {ownFollowingCount} Following
                   </button>
-                  {formData.phone && <span className="meta-tag">📞 {formData.phone}</span>}
-                  <span className="meta-tag">📅 Joined {formatJoined(user?.createdAt)}</span>
+                  {formData.phone && <span className="meta-tag">{formData.phone}</span>}
+                  <span className="meta-tag">Joined {formatJoined(user?.createdAt)}</span>
                 </div>
               </div>
             </div>
@@ -607,28 +602,28 @@ const ProfilePage = () => {
                 aria-pressed={activeTab === 'profile'}
                 onClick={() => setActiveTab('profile')}
               >
-                👤 Edit Profile
+                Edit Profile
               </button>
               <button
                 className={`tab-btn ${activeTab === 'posts' ? 'tab-btn-active' : ''}`}
                 aria-pressed={activeTab === 'posts'}
                 onClick={() => setActiveTab('posts')}
               >
-                📸 My Posts
+                My Posts
               </button>
               <button
                 className={`tab-btn ${activeTab === 'security' ? 'tab-btn-active' : ''}`}
                 aria-pressed={activeTab === 'security'}
                 onClick={() => setActiveTab('security')}
               >
-                🔒 Security & Password
+                Security & Password
               </button>
               <button
                 className={`tab-btn ${activeTab === 'danger' ? 'tab-btn-active' : ''}`}
                 aria-pressed={activeTab === 'danger'}
                 onClick={() => setActiveTab('danger')}
               >
-                ⚠️ Account Settings
+                Account Settings
               </button>
             </div>
           </div>
@@ -646,7 +641,7 @@ const ProfilePage = () => {
                   role="status"
                   className={`notification-banner ${profileMsg.type === 'success' ? 'notif-success' : 'notif-error'}`}
                 >
-                  {profileMsg.type === 'success' ? '✓ ' : '⚠️ '}
+                  {profileMsg.type === 'success' ? '✓ ' : ''}
                   {profileMsg.text}
                 </div>
               )}
@@ -806,7 +801,7 @@ const ProfilePage = () => {
                     height="32"
                     viewBox="0 0 24 24"
                     fill="none"
-                    stroke="var(--accent-purple)"
+                    stroke="var(--green)"
                     strokeWidth="2.5"
                     aria-hidden="true"
                   >
@@ -861,7 +856,7 @@ const ProfilePage = () => {
                   role="status"
                   className={`notification-banner ${passwordMsg.type === 'success' ? 'notif-success' : 'notif-error'}`}
                 >
-                  {passwordMsg.type === 'success' ? '✓ ' : '⚠️ '}
+                  {passwordMsg.type === 'success' ? '✓ ' : ''}
                   {passwordMsg.text}
                 </div>
               )}
@@ -1079,7 +1074,7 @@ const ProfilePage = () => {
                     height="24"
                     viewBox="0 0 24 24"
                     fill="none"
-                    stroke="var(--accent-purple)"
+                    stroke="var(--green)"
                     strokeWidth="2.5"
                     aria-hidden="true"
                   >
@@ -1095,7 +1090,7 @@ const ProfilePage = () => {
                 </div>
               ) : followModal.error ? (
                 <div className="follow-modal-error" role="alert">
-                  <p>⚠️ {followModal.error}</p>
+                  <p>{followModal.error}</p>
                 </div>
               ) : followModal.users.length === 0 ? (
                 <div className="follow-modal-empty">
@@ -1118,7 +1113,6 @@ const ProfilePage = () => {
                         to={`/profile/${item.id}`}
                         onClick={closeFollowModal}
                         className="follow-user-item"
-                        aria-label={`View ${item.name}'s profile`}
                       >
                         {item.avatar || item.profilePhotoUrl ? (
                           <img

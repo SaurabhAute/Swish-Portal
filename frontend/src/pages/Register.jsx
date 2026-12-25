@@ -10,14 +10,14 @@ import { useAuth } from '../context/useAuth';
 const Register = () => {
   const navigate = useNavigate();
   const { register } = useAuth();
-  
-  const [formData, setFormData] = useState({ 
+
+  const [formData, setFormData] = useState({
     firstName: '',
     lastName: '',
-    email: '', 
+    email: '',
     password: '',
     confirmPassword: '',
-    inviteCode: ''
+    inviteCode: '',
   });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -30,7 +30,7 @@ const Register = () => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    
+
     if (!formData.firstName || !formData.email || !formData.password || !formData.confirmPassword) {
       setError('Please fill in all required fields');
       return;
@@ -47,10 +47,12 @@ const Register = () => {
       !/[a-z]/.test(formData.password) ||
       !/[0-9]/.test(formData.password)
     ) {
-      setError('Password must be at least 8 characters and include uppercase, lowercase, and a number');
+      setError(
+        'Password must be at least 8 characters and include uppercase, lowercase, and a number',
+      );
       return;
     }
-    
+
     if (import.meta.env.VITE_TURNSTILE_SITE_KEY && !turnstileToken) {
       setError('Please complete the human verification check.');
       return;
@@ -91,10 +93,13 @@ const Register = () => {
             <p>Join Swish and start sharing.</p>
           </div>
 
-          <form aria-describedby={error ? "form-error" : undefined} onSubmit={handleSubmit}>
+          <form aria-describedby={error ? 'form-error' : undefined} onSubmit={handleSubmit}>
             <div className="name-row">
               <AuthInput
                 id="firstName"
+                required
+                autoComplete="given-name"
+                aria-describedby={error ? 'form-error' : undefined}
                 label="First Name"
                 placeholder="First name"
                 value={formData.firstName}
@@ -102,6 +107,8 @@ const Register = () => {
               />
               <AuthInput
                 id="lastName"
+                autoComplete="family-name"
+                aria-describedby={error ? 'form-error' : undefined}
                 label="Last Name"
                 placeholder="Last name"
                 value={formData.lastName}
@@ -111,6 +118,9 @@ const Register = () => {
 
             <AuthInput
               id="email"
+              required
+              autoComplete="email"
+              aria-describedby={error ? 'form-error' : undefined}
               label="Email"
               type="email"
               placeholder="Enter your email"
@@ -120,6 +130,9 @@ const Register = () => {
 
             <PasswordInput
               id="password"
+              required
+              autoComplete="new-password"
+              aria-describedby={error ? 'form-error' : undefined}
               label="Password"
               placeholder="Create a password"
               value={formData.password}
@@ -128,6 +141,9 @@ const Register = () => {
 
             <PasswordInput
               id="confirmPassword"
+              required
+              autoComplete="new-password"
+              aria-describedby={error ? 'form-error' : undefined}
               label="Confirm Password"
               placeholder="Confirm your password"
               value={formData.confirmPassword}
@@ -151,7 +167,11 @@ const Register = () => {
               onExpire={() => setTurnstileToken('')}
             />
 
-            {error && <div role="alert" id="form-error" className="error-banner">{error}</div>}
+            {error && (
+              <div role="alert" id="form-error" className="error-banner">
+                {error}
+              </div>
+            )}
 
             <AuthButton type="submit" isLoading={loading}>
               Create Account
@@ -159,9 +179,12 @@ const Register = () => {
           </form>
 
           <div className="auth-footer">
-            Already have an account? <Link to="/login" className="auth-link">Sign in</Link>
+            Already have an account?{' '}
+            <Link to="/login" className="auth-link">
+              Sign in
+            </Link>
           </div>
-          
+
           <div className="terms-text">
             By continuing, you agree to the Terms &amp; Privacy Policy.
           </div>

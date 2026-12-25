@@ -224,10 +224,14 @@ small,
   padding: 5vw 3vw;
   border-bottom: 1px solid var(--ink);
 }
+.intro,
+.auth-brand {
+  container-type: inline-size;
+}
 .home h1 {
   display: flex;
   justify-content: space-between;
-  font-size: 24vw;
+  font-size: 25cqi;
   line-height: 0.9;
   border-bottom: 1px solid var(--line);
   padding-bottom: 3vw;
@@ -370,7 +374,7 @@ details p {
   display: block;
   color: inherit;
   text-decoration: none;
-  font-size: min(11vw, 10rem);
+  font-size: min(25cqi, 10rem);
 }
 .auth-brand img {
   width: 100%;
@@ -477,6 +481,9 @@ details p {
   .auth-brand img,
   .auth-brand small {
     display: none;
+  }
+  .auth-brand a {
+    font-size: 12cqi;
   }
   .auth-brand {
     text-align: center;
@@ -846,4 +853,82 @@ input.explore-search-input:not([type='radio']) {
 }
 .explore-heading h1 {
   font-size: clamp(2.7rem, 8vw, 6rem);
+}
+
+/* Notification disclosure */
+.profile-nav-header {
+  position: relative;
+}
+.notif-bell-btn {
+  position: relative;
+  padding: 0.75rem;
+}
+.notif-badge {
+  position: absolute;
+  right: -0.35rem;
+  top: -0.45rem;
+  background: var(--accent);
+  color: white;
+  border-radius: 2rem;
+  padding: 0.12rem 0.45rem;
+  font-size: 0.8rem;
+}
+.notif-badge::after {
+  content: attr(data-count);
+}
+.notif-dropdown {
+  position: absolute;
+  right: 3vw;
+  top: 100%;
+  z-index: 5;
+  padding: 1rem;
+  border-radius: 1rem;
+  border: 1px solid var(--ink);
+  background: var(--card);
+  width: min(94vw, 27rem);
+  max-height: 65svh;
+  overflow: auto;
+  box-shadow: 0 0.7rem 2rem #14231c26;
+}
+.notif-dropdown-header,
+.notif-item {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  justify-content: space-between;
+}
+.notif-dropdown-header {
+  flex-wrap: wrap;
+  margin-bottom: 1rem;
+}
+.notif-item {
+  border-top: 1px solid var(--line);
+  padding: 0.5rem 0;
+}
+.notif-item-main {
+  flex: 1;
+  text-align: left;
+  border: none;
+  border-radius: 0.6rem;
+  justify-content: flex-start;
+  padding: 0.5rem;
+  font-weight: 500;
+}
+.notif-avatar-wrap,
+.notif-read-btn {
+  flex: none;
+}
+.notif-item-time {
+  font-size: 0.85rem;
+}
+.notif-item-unread {
+  background: var(--shade);
+}
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  overflow: hidden;
+  white-space: nowrap;
 }

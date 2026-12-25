@@ -32,7 +32,7 @@ const ForgotPassword = () => {
       const data = await authService.forgotPassword(email, turnstileToken);
       setSubmittedMessage(
         data?.message ||
-          'If an account with that email exists, password reset instructions have been sent.'
+          'If an account with that email exists, password reset instructions have been sent.',
       );
     } catch (err) {
       setError(err.response?.data?.message || 'Failed to request password reset');
@@ -55,9 +55,12 @@ const ForgotPassword = () => {
           </div>
 
           {!submittedMessage ? (
-            <form aria-describedby={error ? "form-error" : undefined} onSubmit={handleSubmit}>
+            <form aria-describedby={error ? 'form-error' : undefined} onSubmit={handleSubmit}>
               <AuthInput
                 id="email"
+                required
+                autoComplete="email"
+                aria-describedby={error ? 'form-error' : undefined}
                 label="Registered Email"
                 type="email"
                 placeholder="name@example.com"
@@ -76,7 +79,11 @@ const ForgotPassword = () => {
                 onExpire={() => setTurnstileToken('')}
               />
 
-              {error && <div role="alert" id="form-error" className="error-banner">{error}</div>}
+              {error && (
+                <div role="alert" id="form-error" className="error-banner">
+                  {error}
+                </div>
+              )}
 
               <AuthButton type="submit" isLoading={loading}>
                 Send Reset Instructions

@@ -81,23 +81,15 @@ const Navbar = ({ isOtherProfile = false, notificationSlot = null }) => {
         <div className="nav-user-actions">
           {notificationSlot ?? <NotificationBell />}
 
-          <Link
-            to="/profile"
-            className="nav-user-info"
-            style={{ textDecoration: 'none' }}
-            aria-label="Open your profile"
-          >
+          <Link to="/profile" className="nav-user-info" style={{ textDecoration: 'none' }}>
             {user?.profile?.avatar ? (
-              <img
-                src={user.profile.avatar}
-                alt={`${displayName || 'User'} avatar`}
-                className="nav-avatar-img"
-              />
+              <img src={user.profile.avatar} alt="" className="nav-avatar-img" />
             ) : (
               <div className="nav-avatar-fallback" aria-hidden="true">
                 {userInitial}
               </div>
             )}
+            <span className="visually-hidden">Open your profile</span>
             <span className="nav-username">{displayName}</span>
           </Link>
 
@@ -114,20 +106,20 @@ const Navbar = ({ isOtherProfile = false, notificationSlot = null }) => {
             className="nav-mobile-toggle"
             onClick={() => setOpenForPath((prev) => (prev === pathname ? null : pathname))}
             aria-expanded={mobileMenuOpen}
-            aria-controls="primary-mobile-nav"
+            aria-controls={mobileMenuOpen ? 'primary-mobile-nav' : undefined}
             aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
           >
-            {mobileMenuOpen ? <X size={20} aria-hidden="true" /> : <Menu size={20} aria-hidden="true" />}
+            {mobileMenuOpen ? (
+              <X size={20} aria-hidden="true" />
+            ) : (
+              <Menu size={20} aria-hidden="true" />
+            )}
           </button>
         </div>
       </header>
 
       {mobileMenuOpen && (
-        <nav
-          id="primary-mobile-nav"
-          className="nav-mobile-drawer"
-          aria-label="Mobile navigation"
-        >
+        <nav id="primary-mobile-nav" className="nav-mobile-drawer" aria-label="Mobile navigation">
           {navItems.map((item) => (
             <Link
               key={item.to}

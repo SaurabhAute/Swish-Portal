@@ -45,7 +45,15 @@ function App() {
             <Route path="/admin" element={<AdminDashboard />} />
           </Route>
 
-          <Route path="*" element={<main className="glass-card"><h1>Page not found</h1><Link to="/">Back to Swish</Link></main>} />
+          <Route
+            path="*"
+            element={
+              <main className="glass-card">
+                <h1>Page not found</h1>
+                <Link to="/">Back to Swish</Link>
+              </main>
+            }
+          />
         </Routes>
       </AuthProvider>
     </BrowserRouter>

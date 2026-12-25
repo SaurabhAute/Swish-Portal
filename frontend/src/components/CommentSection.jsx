@@ -200,7 +200,7 @@ const CommentSection = ({ postId, isOpen, onCommentCountChange }) => {
             height="20"
             viewBox="0 0 24 24"
             fill="none"
-            stroke="var(--accent-purple)"
+            stroke="var(--green)"
             strokeWidth="2.5"
             aria-hidden="true"
           >

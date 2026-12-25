@@ -21,13 +21,13 @@ const PostCard = ({ post, onDelete }) => {
   const [deleting, setDeleting] = useState(false);
 
   // Report post state
-const [showReportForm, setShowReportForm] = useState(false);
-const [reportReason, setReportReason] = useState('spam');
-const [reportDescription, setReportDescription] = useState('');
-const [reportLoading, setReportLoading] = useState(false);
-const [reportMessage, setReportMessage] = useState('');
-const [reportError, setReportError] = useState('');
-const [hasReported, setHasReported] = useState(false);
+  const [showReportForm, setShowReportForm] = useState(false);
+  const [reportReason, setReportReason] = useState('spam');
+  const [reportDescription, setReportDescription] = useState('');
+  const [reportLoading, setReportLoading] = useState(false);
+  const [reportMessage, setReportMessage] = useState('');
+  const [reportError, setReportError] = useState('');
+  const [hasReported, setHasReported] = useState(false);
 
   // Likes state (Person 3 - FR-05, AC-03)
   const [optimisticLike, setOptimisticLike] = useState(null);
@@ -39,9 +39,10 @@ const [hasReported, setHasReported] = useState(false);
   const [commentCount, setCommentCount] = useState(post.commentCount || 0);
 
   const isLiked = optimisticLike !== null ? optimisticLike.liked : Boolean(post.likedByMe);
-  const currentLikeCount = optimisticLike !== null
-    ? optimisticLike.count
-    : (post.likeCount ?? (Array.isArray(post.likes) ? post.likes.length : 0));
+  const currentLikeCount =
+    optimisticLike !== null
+      ? optimisticLike.count
+      : (post.likeCount ?? (Array.isArray(post.likes) ? post.likes.length : 0));
 
   const handleLike = async () => {
     if (likeLoading) return;
@@ -67,59 +68,55 @@ const [hasReported, setHasReported] = useState(false);
     }
   };
 
-    const handleReport = async (e) => {
-  e.preventDefault();
+  const handleReport = async (e) => {
+    e.preventDefault();
 
-  if (reportLoading || hasReported) return;
+    if (reportLoading || hasReported) return;
 
-  setReportLoading(true);
-  setReportError('');
-  setReportMessage('');
+    setReportLoading(true);
+    setReportError('');
+    setReportMessage('');
 
-  try {
-    const response = await reportService.createReport(
-      post._id,
-      reportReason,
-      reportDescription
-    );
+    try {
+      const response = await reportService.createReport(post._id, reportReason, reportDescription);
 
-    setHasReported(true);
-    setShowReportForm(false);
-    setReportDescription('');
-    setReportMessage(
-      response.message || 'Post reported successfully.'
-    );
-  } catch (err) {
-    const message =
-      err.response?.data?.message || 'Failed to report post.';
-
-    setReportError(message);
-
-    if (err.response?.status === 409) {
       setHasReported(true);
+      setShowReportForm(false);
+      setReportDescription('');
+      setReportMessage(response.message || 'Post reported successfully.');
+    } catch (err) {
+      const message = err.response?.data?.message || 'Failed to report post.';
+
+      setReportError(message);
+
+      if (err.response?.status === 409) {
+        setHasReported(true);
+      }
+    } finally {
+      setReportLoading(false);
     }
-  } finally {
-    setReportLoading(false);
-  }
-};
+  };
 
   const currentUserId = user?._id || user?.id;
   const postAuthorId = post.author?.id || post.authorId;
-  const isOwner = Boolean(currentUserId && postAuthorId && String(currentUserId) === String(postAuthorId));
+  const isOwner = Boolean(
+    currentUserId && postAuthorId && String(currentUserId) === String(postAuthorId),
+  );
 
   const authorName = post.author?.name || 'Unknown';
   const authorAvatar = post.author?.profilePhotoUrl || '';
-  const initials = authorName
-    .split(' ')
-    .map((w) => w.charAt(0))
-    .join('')
-    .toUpperCase()
-    .slice(0, 2) || '?';
+  const initials =
+    authorName
+      .split(' ')
+      .map((w) => w.charAt(0))
+      .join('')
+      .toUpperCase()
+      .slice(0, 2) || '?';
 
   // Relative timestamp
   const timeAgo = getRelativeTime(post.createdAt);
 
-  const [deleteError,setDeleteError]=useState('');
+  const [deleteError, setDeleteError] = useState('');
   const handleDelete = async () => {
     setDeleteError('');
     setDeleting(true);
@@ -136,15 +133,13 @@ const [hasReported, setHasReported] = useState(false);
     <article className="post-card" aria-label={`Post by ${authorName}`}>
       {/* ── Author Header ──────────────────────── */}
       <div className="post-card-header">
-        <Link
-          to={`/profile/${postAuthorId}`}
-          className="post-author-link"
-          aria-label={`View ${authorName}'s profile`}
-        >
+        <Link to={`/profile/${postAuthorId}`} className="post-author-link">
           {authorAvatar ? (
             <img src={authorAvatar} alt={`${authorName}'s avatar`} className="post-avatar-img" />
           ) : (
-            <div className="post-avatar-fallback" aria-hidden="true">{initials}</div>
+            <div className="post-avatar-fallback" aria-hidden="true">
+              {initials}
+            </div>
           )}
           <div className="post-author-info">
             <span className="post-author-name">{authorName}</span>
@@ -200,8 +195,7 @@ const [hasReported, setHasReported] = useState(false);
       {/* ── Caption ────────────────────────────── */}
       {post.caption && (
         <div className="post-caption">
-          <span className="post-caption-author">{authorName}</span>{' '}
-          {post.caption}
+          <span className="post-caption-author">{authorName}</span> {post.caption}
         </div>
       )}
 
@@ -209,103 +203,103 @@ const [hasReported, setHasReported] = useState(false);
       <div className="post-engagement-row">
         {likeError && (
           <div className="like-error-tooltip" role="alert">
-            <span>⚠️ {likeError}</span>
+            <span>{likeError}</span>
           </div>
         )}
         {/* Report Post Section */}
-{!isOwner && (
-  <div className="report">
-    {!hasReported && !showReportForm && (
-      <button
-        type="button"
-        onClick={() => {
-          setReportError('');
-          setReportMessage('');
-          setShowReportForm(true);
-        }}
-        className="btn-outline-sm"
-      >
-        Report Post
-      </button>
-    )}
+        {!isOwner && (
+          <div className="report">
+            {!hasReported && !showReportForm && (
+              <button
+                type="button"
+                onClick={() => {
+                  setReportError('');
+                  setReportMessage('');
+                  setShowReportForm(true);
+                }}
+                className="btn-outline-sm"
+              >
+                Report Post
+              </button>
+            )}
 
-    {showReportForm && (
-      <form onSubmit={handleReport}>
-        <h2>Report this post</h2>
+            {showReportForm && (
+              <form onSubmit={handleReport}>
+                <h2>Report this post</h2>
 
-        <fieldset disabled={reportLoading}>
-          <legend>Reason</legend>
-          {['spam', 'harassment', 'inappropriate', 'other'].map(value => (
-            <label key={value}>
-              <input type="radio" name="reason" value={value}
-                checked={reportReason === value} onChange={() => setReportReason(value)} />
-              {value}{' '}
-            </label>
-          ))}
-        </fieldset>
+                <fieldset disabled={reportLoading}>
+                  <legend>Reason</legend>
+                  {['spam', 'harassment', 'inappropriate', 'other'].map((value) => (
+                    <label key={value}>
+                      <input
+                        type="radio"
+                        name="reason"
+                        value={value}
+                        checked={reportReason === value}
+                        onChange={() => setReportReason(value)}
+                      />
+                      {value}{' '}
+                    </label>
+                  ))}
+                </fieldset>
 
-        <label htmlFor={`report-description-${post._id}`}>
-          Additional details (optional)
-        </label>
+                <label htmlFor={`report-description-${post._id}`}>
+                  Additional details (optional)
+                </label>
 
-        <textarea
-          id={`report-description-${post._id}`}
-          value={reportDescription}
-          onChange={(e) => setReportDescription(e.target.value)}
-          maxLength={300}
-          placeholder="Explain why you are reporting this post..."
-          rows={3}
-          style={{
-            display: 'block',
-            width: '100%',
-            padding: '10px',
-            margin: '8px 0',
-            resize: 'vertical',
-          }}
-        />
+                <textarea
+                  id={`report-description-${post._id}`}
+                  value={reportDescription}
+                  onChange={(e) => setReportDescription(e.target.value)}
+                  maxLength={300}
+                  placeholder="Explain why you are reporting this post..."
+                  rows={3}
+                  style={{
+                    display: 'block',
+                    width: '100%',
+                    padding: '10px',
+                    margin: '8px 0',
+                    resize: 'vertical',
+                  }}
+                />
 
-        <button
-          type="submit"
-          disabled={reportLoading}
-          className="btn-danger-sm"
-        >
-          {reportLoading ? 'Submitting...' : 'Submit Report'}
-        </button>
+                <button type="submit" disabled={reportLoading} className="btn-danger-sm">
+                  {reportLoading ? 'Submitting...' : 'Submit Report'}
+                </button>
 
-        <button
-          type="button"
-          disabled={reportLoading} onClick={() => setShowReportForm(false)}
-          className="btn-outline-sm"
-          style={{ marginLeft: '8px' }}
-        >
-          Cancel
-        </button>
-      </form>
-    )}
+                <button
+                  type="button"
+                  disabled={reportLoading}
+                  onClick={() => setShowReportForm(false)}
+                  className="btn-outline-sm"
+                  style={{ marginLeft: '8px' }}
+                >
+                  Cancel
+                </button>
+              </form>
+            )}
 
-    {reportMessage && (
-      <p className="notif-success" role="status">
-        {reportMessage}
-      </p>
-    )}
+            {reportMessage && (
+              <p className="notif-success" role="status">
+                {reportMessage}
+              </p>
+            )}
 
-    {reportError && (
-      <p   role="alert">
-        {reportError}
-      </p>
-    )}
+            {reportError && <p role="alert">{reportError}</p>}
 
-    {hasReported && !reportMessage && (
-      <p>You've already reported this post.</p>
-    )}
-  </div>
-)}
+            {hasReported && !reportMessage && <p>You've already reported this post.</p>}
+          </div>
+        )}
         <button
           type="button"
           onClick={handleLike}
           disabled={likeLoading}
           aria-pressed={isLiked}
-          aria-label={isLiked ? `Unlike post (${currentLikeCount} likes)` : `Like post (${currentLikeCount} likes)`}
+          aria-label={
+            isLiked
+              ? `Unlike post (${currentLikeCount} likes)`
+              : `Like post (${currentLikeCount} likes)`
+          }
           className={`btn-like ${isLiked ? 'btn-like-active' : ''}`}
         >
           <svg
