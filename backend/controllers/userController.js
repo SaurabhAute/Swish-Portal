@@ -1,3 +1,4 @@
+const { fields, publicUser, nameFilter, userLimit } = require('../utils/publicUser');
 const mongoose = require('mongoose');
 const User = require('../models/User');
 const Follow = require('../models/Follow');
@@ -142,16 +143,12 @@ const getUserById = async (req, res) => {
         : null,
     ]);
 
-    const userObj = user.toJSON();
+    const userObj = isOwn ? user.toJSON() : publicUser(user);
     userObj.followersCount = followersCount;
     userObj.followingCount = followingCount;
 
     if (!isOwn) {
       userObj.isFollowing = Boolean(isFollowingDoc);
-      delete userObj.email;
-      if (userObj.profile) {
-        delete userObj.profile.phone;
-      }
     }
 
     res.status(200).json({
@@ -173,21 +170,13 @@ const getUserById = async (req, res) => {
 const getAllUsers = async (req, res) => {
   try {
     const { search, limit = 20, page = 1 } = req.query;
-    const query = {};
+    const query = nameFilter(search);
 
-    if (search) {
-      query.$or = [
-        { email: { $regex: search, $options: 'i' } },
-        { 'profile.firstName': { $regex: search, $options: 'i' } },
-        { 'profile.lastName': { $regex: search, $options: 'i' } },
-      ];
-    }
-
-    const parsedLimit = parseInt(limit, 10);
-    const parsedPage = parseInt(page, 10);
+    const parsedLimit = userLimit(limit);
+    const parsedPage = Math.max(1, parseInt(page, 10) || 1);
     const skip = (parsedPage - 1) * parsedLimit;
 
-    const users = await User.find(query)
+    const users = await User.find(query).select(fields)
       .limit(parsedLimit)
       .skip(skip)
       .sort({ createdAt: -1 });
@@ -200,7 +189,7 @@ const getAllUsers = async (req, res) => {
       total,
       page: parsedPage,
       pages: Math.ceil(total / parsedLimit),
-      users,
+      users: users.map(publicUser),
     });
   } catch (error) {
     console.error('getAllUsers error:', error.message);

@@ -4,7 +4,7 @@ const dotenv = require('dotenv');
 const connectDB = require('./config/db');
 
 // Load environment variables
-dotenv.config();
+if (require.main === module) dotenv.config();
 
 // Require JWT_SECRET at startup
 if (!process.env.JWT_SECRET || !process.env.JWT_SECRET.trim()) {
@@ -68,7 +68,8 @@ app.use((err, req, res, next) => {
 // ── Start server ──────────────────────────────────────────
 const PORT = process.env.PORT || 5000;
 
-connectDB().then(() => {
+module.exports = app;
+if (require.main === module) connectDB().then(() => {
   app.listen(PORT, () => {
     console.log(`🚀 Server running on port ${PORT}`);
   });

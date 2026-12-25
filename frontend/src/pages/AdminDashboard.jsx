@@ -299,7 +299,7 @@ const handleUserStatus = async (userId, isDisabled) => {
 >
   <input
     type="text"
-    placeholder="Search by name or email"
+    placeholder="Search by name"
     value={userSearch}
     onChange={(e) => setUserSearch(e.target.value)}
     style={{
@@ -343,15 +343,14 @@ const handleUserStatus = async (userId, isDisabled) => {
   >
     {users.map((user) => {
       const fullName = [
-        user.profile?.firstName,
-        user.profile?.lastName,
+        user.name,
       ]
         .filter(Boolean)
         .join(' ');
 
       return (
         <div
-          key={user._id}
+          key={user.id}
           style={{
             background: '#1e293b',
             color: '#ffffff',
@@ -363,7 +362,7 @@ const handleUserStatus = async (userId, isDisabled) => {
             {fullName || 'No name'}
           </h3>
 
-          <p>Email: {user.email}</p>
+
 
           <p>Role: {user.role}</p>
 
@@ -375,18 +374,18 @@ const handleUserStatus = async (userId, isDisabled) => {
           {user.role !== 'admin' && (
             <button
               onClick={() =>
-                handleUserStatus(user._id, user.isDisabled)
+                handleUserStatus(user.id, user.isDisabled)
               }
-              disabled={userActionLoading === user._id}
+              disabled={userActionLoading === user.id}
               style={{
                 ...buttonStyle,
                 background: user.isDisabled ? '#16a34a' : '#dc2626',
                 color: '#ffffff',
                 opacity:
-                  userActionLoading === user._id ? 0.6 : 1,
+                  userActionLoading === user.id ? 0.6 : 1,
               }}
             >
-              {userActionLoading === user._id
+              {userActionLoading === user.id
                 ? 'Updating...'
                 : user.isDisabled
                   ? 'Reactivate'
@@ -459,7 +458,7 @@ const handleUserStatus = async (userId, isDisabled) => {
 
               <p>
                 <strong>Reported by:</strong>{' '}
-                {reporter?.email || 'Unknown user'}
+                {reporter?.name || 'Unknown user'}
               </p>
 
               <p>
@@ -474,7 +473,7 @@ const handleUserStatus = async (userId, isDisabled) => {
 
                   <p>
                     <strong>Post author:</strong>{' '}
-                    {post.authorId?.email || 'Unknown user'}
+                    {post.authorId?.name || 'Unknown user'}
                   </p>
 
                   <p>

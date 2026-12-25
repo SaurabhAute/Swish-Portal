@@ -1,3 +1,4 @@
+const { fields, publicUser, nameFilter, userLimit } = require('../utils/publicUser');
 
 const mongoose = require('mongoose');
 
@@ -45,12 +46,12 @@ const getReports = async (req, res) => {
         select: 'caption imageUrl isRemoved authorId',
         populate: {
           path: 'authorId',
-          select: 'email profile.firstName profile.lastName',
+          select: fields,
         },
       })
       .populate(
         'reportedBy',
-        'email profile.firstName profile.lastName'
+        fields
       )
       .sort({ createdAt: -1 })
       .limit(100)
@@ -58,7 +59,11 @@ const getReports = async (req, res) => {
 
     return res.status(200).json({
       count: reports.length,
-      reports,
+      reports: reports.map(report => {
+        report.reportedBy = publicUser(report.reportedBy);
+        if (report.postId) report.postId.authorId = publicUser(report.postId.authorId);
+        return report;
+      }),
     });
   } catch (error) {
     console.error('getReports error:', error.message);
@@ -205,25 +210,14 @@ const getAllUsers = async (req, res) => {
   try {
     const { search, page = 1, limit = 20 } = req.query;
 
-    const query = {};
-
-    if (search) {
-      query.$or = [
-        { email: { $regex: search, $options: 'i' } },
-        { 'profile.firstName': { $regex: search, $options: 'i' } },
-        { 'profile.lastName': { $regex: search, $options: 'i' } },
-      ];
-    }
+    const query = nameFilter(search);
 
     const parsedPage = Math.max(1, parseInt(page, 10) || 1);
-    const parsedLimit = Math.min(
-      100,
-      Math.max(1, parseInt(limit, 10) || 20)
-    );
+    const parsedLimit = userLimit(limit);
 
     const [users, total] = await Promise.all([
       User.find(query)
-        .select('-passwordHash -resetPasswordToken -resetPasswordExpire')
+        .select(fields + ' isDisabled')
         .sort({ createdAt: -1 })
         .skip((parsedPage - 1) * parsedLimit)
         .limit(parsedLimit),
@@ -236,7 +230,7 @@ const getAllUsers = async (req, res) => {
       total,
       page: parsedPage,
       pages: Math.ceil(total / parsedLimit),
-      users,
+      users: users.map(user => ({ ...publicUser(user), isDisabled: user.isDisabled })),
     });
   } catch (error) {
     console.error('admin getAllUsers error:', error.message);
@@ -298,7 +292,7 @@ const updateUserStatus = async (req, res) => {
         : 'User account reactivated successfully',
       user: {
         _id: user._id,
-        email: user.email,
+        name: publicUser(user).name,
         role: user.role,
         isDisabled: user.isDisabled,
         profile: user.profile,

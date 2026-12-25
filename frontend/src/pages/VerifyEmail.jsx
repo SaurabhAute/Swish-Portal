@@ -4,7 +4,7 @@ import AuthInput from '../components/AuthInput';
 import AuthButton from '../components/AuthButton';
 import SwishLogo from '../components/SwishLogo';
 import { authService } from '../services/api';
-import { useAuth } from '../context/AuthContext';
+import { useAuth } from '../context/useAuth';
 
 const VerifyEmail = () => {
   const navigate = useNavigate();

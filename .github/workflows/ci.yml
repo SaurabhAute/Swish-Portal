@@ -2,7 +2,7 @@ name: Swish CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, feature/run1-fixes]
   pull_request:
     branches: [main]
 
@@ -33,11 +33,9 @@ jobs:
       - name: Run offline backend test suites
         env:
           JWT_SECRET: ci-test-jwt-secret-placeholder
-        run: |
-          npm run test:auth
-          npm run test:posts
-          npm run test:engagement
-          npm run test:notifications
+          FRONTEND_URL: http://localhost:5173
+          LOGIN_APPROVAL: 'false'
+        run: npm test
 
   frontend:
     name: Frontend Lint & Build
@@ -60,7 +58,7 @@ jobs:
         run: npm ci
 
       - name: Run frontend lint
-        run: npm run lint
+        run: npm run lint -- --max-warnings=0
 
       - name: Build frontend production bundle
         env:
