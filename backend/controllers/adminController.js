@@ -16,12 +16,28 @@ const {
   generateInviteCodeString,
 } = require('../utils/campusVerification');
 
+// Earlier clients stored title-case labels and a description.
+const reasonGroups = {
+  spam: ['spam', 'Spam'],
+  harassment: ['harassment', 'Harassment'],
+  inappropriate: ['inappropriate', 'Inappropriate content'],
+};
+
 // 1. Get all reports
 const getReports = async (req, res) => {
   try {
     const { status } = req.query;
 
     const filter = {};
+    const { reason } = req.query;
+    if (reason !== undefined) {
+      if (!Report.schema.path('reason').enumValues.includes(reason)) {
+        return res.status(400).json({ message: 'Invalid report reason' });
+      }
+      filter.reason = reason === 'other'
+        ? { $nin: Object.values(reasonGroups).flat() }
+        : { $in: reasonGroups[reason] };
+    }
 
     if (status) {
       const allowedStatuses = [
@@ -60,6 +76,9 @@ const getReports = async (req, res) => {
     return res.status(200).json({
       count: reports.length,
       reports: reports.map(report => {
+        report.reason = Object.keys(reasonGroups).find(key => reasonGroups[key].includes(report.reason)) || 'other';
+        report.details = report.details ?? report.description ?? '';
+        delete report.description;
         report.reportedBy = publicUser(report.reportedBy);
         if (report.postId) report.postId.authorId = publicUser(report.postId.authorId);
         return report;

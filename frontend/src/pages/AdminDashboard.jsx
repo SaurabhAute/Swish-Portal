@@ -23,7 +23,8 @@ const [userSearch, setUserSearch] = useState('');
 const [usersLoading, setUsersLoading] = useState(true);
 const [userActionLoading, setUserActionLoading] = useState('');
 
-const [filter, setFilter] = useState('pending');
+  const [reason, setReason] = useState('');
+  const [filter, setFilter] = useState('pending');
 
   const loadDashboard = useCallback(async () => {
     try {
@@ -32,7 +33,7 @@ const [filter, setFilter] = useState('pending');
 
       const [statsData, reportsData] = await Promise.all([
         adminService.getStats(),
-        adminService.getReports(filter),
+        adminService.getReports(filter, reason),
       ]);
 
       setStats(statsData.stats);
@@ -45,7 +46,7 @@ const [filter, setFilter] = useState('pending');
     } finally {
       setLoading(false);
     }
-  }, [filter]);
+  }, [filter, reason]);
 
      // Load users for admin management
 const loadUsers = useCallback(async (search = '') => {
@@ -74,7 +75,7 @@ const loadUsers = useCallback(async (search = '') => {
 
     Promise.all([
       adminService.getStats(),
-      adminService.getReports(filter),
+      adminService.getReports(filter, reason),
     ])
       .then(([statsData, reportsData]) => {
         if (!active) return;
@@ -95,7 +96,7 @@ const loadUsers = useCallback(async (search = '') => {
     return () => {
       active = false;
     };
-  }, [filter]);
+  }, [filter, reason]);
 
   // Load users when Admin Dashboard opens
   useEffect(() => {
@@ -403,6 +404,14 @@ const handleUserStatus = async (userId, isDisabled) => {
       </h2>
 
       <div style={{ margin: '15px 0' }}>
+        <label>
+          Reason{' '}
+          <select value={reason} onChange={event => setReason(event.target.value)}>
+            <option value="">All reasons</option>
+            {['spam', 'harassment', 'inappropriate', 'other'].map(value =>
+              <option key={value} value={value}>{value}</option>)}
+          </select>
+        </label>{' '}
         <label htmlFor="report-filter">Filter reports: </label>
 
         <select
@@ -453,7 +462,7 @@ const handleUserStatus = async (userId, isDisabled) => {
 
               <p>
                 <strong>Description:</strong>{' '}
-                {report.description || 'No additional description'}
+                {report.details || 'No additional details'}
               </p>
 
               <p>

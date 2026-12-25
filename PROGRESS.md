@@ -2,7 +2,7 @@
 - [x] Hardening
 - [x] Active users
 - [x] Lint and branch audit
-- [ ] Reports
+- [x] Reports
 - [ ] Restore
 - [ ] Admin tests
 - [ ] Docs
