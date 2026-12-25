@@ -144,18 +144,12 @@ const Login = () => {
       <SwishLogo />
 
       {/* Right Auth Content */}
-      <div className="auth-content">
-        {/* Mobile logo */}
-        <div className="mobile-logo">
-          <div className="brand-logo">SWISH</div>
-          <p>Connect. Create. Share.</p>
-        </div>
-
+      <main id="main-content" className="auth-content">
         <div className="glass-card">
           {approvalPollId ? (
             <div>
-              <div className="card-header">
-                <h2>Check your email</h2>
+              <div className="card-header" aria-live="polite">
+                <h1>Check your email</h1>
                 <p>{approvalMessage}</p>
               </div>
               <p style={{ fontSize: '0.9rem', color: 'var(--text-secondary)', marginBottom: '1.25rem' }}>
@@ -175,12 +169,12 @@ const Login = () => {
             </div>
           ) : (
             <>
-              <div className="card-header">
-                <h2>Welcome back 👋</h2>
+              <div className="card-header" aria-live="polite">
+                <h1>Welcome back</h1>
                 <p>Sign in to continue to Swish</p>
               </div>
 
-              <form onSubmit={handleSubmit}>
+              <form aria-describedby={error ? "form-error" : undefined} onSubmit={handleSubmit}>
                 <AuthInput
                   id="email"
                   label="Email"
@@ -212,7 +206,7 @@ const Login = () => {
                   onExpire={() => setTurnstileToken('')}
                 />
 
-                {error && <div className="error-banner">{error}</div>}
+                {error && <div role="alert" id="form-error" className="error-banner">{error}</div>}
                 {requiresVerification && (
                   <div style={{ marginBottom: '1rem', textAlign: 'center' }}>
                     <Link
@@ -254,7 +248,7 @@ const Login = () => {
             Don't have an account? <Link to="/register" className="auth-link">Create account</Link>
           </div>
         </div>
-      </div>
+      </main>
     </div>
   );
 };

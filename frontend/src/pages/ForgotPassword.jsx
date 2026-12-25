@@ -47,20 +47,15 @@ const ForgotPassword = () => {
       <SwishLogo />
 
       {/* Right Content */}
-      <div className="auth-content">
-        <div className="mobile-logo">
-          <div className="brand-logo">SWISH</div>
-          <p>Connect. Create. Share.</p>
-        </div>
-
+      <main id="main-content" className="auth-content">
         <div className="glass-card">
-          <div className="card-header">
-            <h2>Reset Password 🔑</h2>
+          <div className="card-header" aria-live="polite">
+            <h1>Reset Password</h1>
             <p>Enter your email to receive a password reset token</p>
           </div>
 
           {!submittedMessage ? (
-            <form onSubmit={handleSubmit}>
+            <form aria-describedby={error ? "form-error" : undefined} onSubmit={handleSubmit}>
               <AuthInput
                 id="email"
                 label="Registered Email"
@@ -81,7 +76,7 @@ const ForgotPassword = () => {
                 onExpire={() => setTurnstileToken('')}
               />
 
-              {error && <div className="error-banner">{error}</div>}
+              {error && <div role="alert" id="form-error" className="error-banner">{error}</div>}
 
               <AuthButton type="submit" isLoading={loading}>
                 Send Reset Instructions
@@ -121,7 +116,7 @@ const ForgotPassword = () => {
             </Link>
           </div>
         </div>
-      </div>
+      </main>
     </div>
   );
 };

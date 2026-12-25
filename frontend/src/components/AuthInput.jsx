@@ -7,6 +7,8 @@ const AuthInput = ({ label, id, type = 'text', placeholder, value, onChange, err
       <div className="auth-input-wrapper">
         <input
           id={id}
+          aria-invalid={!!error}
+          aria-describedby={error ? id + '-error' : undefined}
           type={type}
           className="auth-input"
           placeholder={placeholder}
@@ -15,7 +17,7 @@ const AuthInput = ({ label, id, type = 'text', placeholder, value, onChange, err
           {...props}
         />
       </div>
-      {error && <div className="auth-error">{error}</div>}
+      {error && <div role="alert" id={id + "-error"} className="auth-error">{error}</div>}
     </div>
   );
 };

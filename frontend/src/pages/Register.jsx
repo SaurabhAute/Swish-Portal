@@ -84,20 +84,14 @@ const Register = () => {
       <SwishLogo />
 
       {/* Right Auth Content */}
-      <div className="auth-content">
-        {/* Mobile logo */}
-        <div className="mobile-logo">
-          <div className="brand-logo">SWISH</div>
-          <p>Connect. Create. Share.</p>
-        </div>
-
+      <main id="main-content" className="auth-content">
         <div className="glass-card">
-          <div className="card-header">
-            <h2>Create your account ✨</h2>
+          <div className="card-header" aria-live="polite">
+            <h1>Create your account</h1>
             <p>Join Swish and start sharing.</p>
           </div>
 
-          <form onSubmit={handleSubmit}>
+          <form aria-describedby={error ? "form-error" : undefined} onSubmit={handleSubmit}>
             <div className="name-row">
               <AuthInput
                 id="firstName"
@@ -157,7 +151,7 @@ const Register = () => {
               onExpire={() => setTurnstileToken('')}
             />
 
-            {error && <div className="error-banner">{error}</div>}
+            {error && <div role="alert" id="form-error" className="error-banner">{error}</div>}
 
             <AuthButton type="submit" isLoading={loading}>
               Create Account
@@ -172,7 +166,7 @@ const Register = () => {
             By continuing, you agree to the Terms &amp; Privacy Policy.
           </div>
         </div>
-      </div>
+      </main>
     </div>
   );
 };

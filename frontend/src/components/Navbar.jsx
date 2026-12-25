@@ -25,6 +25,7 @@ const Navbar = ({ isOtherProfile = false, notificationSlot = null }) => {
     const handleKeyDown = (e) => {
       if (e.key === 'Escape') {
         setOpenForPath(null);
+        document.querySelector('.nav-mobile-toggle')?.focus();
       }
     };
     window.addEventListener('keydown', handleKeyDown);
@@ -58,10 +59,10 @@ const Navbar = ({ isOtherProfile = false, notificationSlot = null }) => {
 
       <header className="profile-nav-header">
         <div className="nav-brand">
-          <Link to="/dashboard" className="brand-logo-text" aria-label="Swish Home">
+          <Link to="/" className="brand-logo-text" aria-label="Swish Home">
             SWISH
           </Link>
-          <span className="nav-badge">v1.0</span>
+          <span className="nav-badge">Campus</span>
         </div>
 
         <nav className="nav-links" aria-label="Primary navigation">
