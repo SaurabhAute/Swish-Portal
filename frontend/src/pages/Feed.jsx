@@ -8,6 +8,7 @@ import Navbar from '../components/Navbar';
 const Feed = () => {
   const { user } = useAuth();
 
+  const [notice,setNotice]=useState('');
   const [posts, setPosts] = useState([]);
   const [nextCursor, setNextCursor] = useState(null);
   const [hasMore, setHasMore] = useState(false);
@@ -76,6 +77,7 @@ const Feed = () => {
   // Delete post handler
   const handleDelete = async (postId) => {
     await postService.deletePost(postId);
+    setNotice('Post deleted.');
     setPosts((prev) => prev.filter((p) => p._id !== postId));
   };
 
@@ -84,7 +86,7 @@ const Feed = () => {
       <Navbar />
 
       <main id="main-content" className="feed-main-container">
-        {/* Create Post CTA */}
+        <h1>Campus feed</h1><p role="status">{notice}</p>
         <div className="feed-create-cta">
           <div className="feed-cta-left">
             {user?.profile?.avatar ? (

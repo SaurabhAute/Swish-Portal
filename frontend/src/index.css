@@ -81,3 +81,38 @@ details p{max-width:60ch}
 @media(max-width:1024px){.nav-mobile-toggle{display:inline-flex}.nav-links,.nav-desktop-logout,.nav-username,.nav-badge{display:none}.nav-mobile-drawer{display:grid;gap:1rem;padding:1rem;border-bottom:1px solid}}
 @media(max-width:760px){.auth-layout{display:block}.auth-brand img,.auth-brand small{display:none}.auth-brand{text-align:center}.home nav{gap:.65rem}.home section{padding:2.5rem 4vw}.home header{padding-inline:4vw}.home nav .btn-primary{padding:.4rem .8rem}.nav-user-actions{gap:.4rem}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+
+/* Campus feed and photography */
+.profile-page-wrapper main{width:min(94%,62rem);margin:2rem auto 5rem}
+.profile-page-wrapper .feed-main-container,.feed-posts-list{max-width:42rem;margin-inline:auto}
+.feed-create-cta,.feed-cta-left,.post-card-header,.post-author-link,.post-engagement-row,.comment-form-footer,.comment-bubble-header,.form-submit-row,.field-label-row,.comment-delete-confirm,.post-delete-confirm{display:flex;align-items:center;gap:.65rem;flex-wrap:wrap}
+.feed-create-cta,.post-card-header,.comment-form-footer,.field-label-row{justify-content:space-between}
+.feed-create-cta,.post-card,.comments-section,.comment-form,.feed-load-more,.form-submit-row,.avatar-edit-section,.feed-empty{margin-block:1.2rem}
+.feed-create-cta{padding:.9rem;background:var(--shade)}
+.post-card{padding:clamp(.85rem,2.5vw,1.5rem)}
+.post-author-link,.comment-author-name,.post-caption-author{color:var(--ink);text-decoration:none;font-weight:750}
+.post-author-info{display:grid}
+.post-timestamp,.comment-timestamp,.comment-char-count,.field-hint,.feed-cta-text{font-size:.875rem;color:var(--muted)}
+[class$="-avatar-img"],[class$="-avatar-fallback"],.explore-user-avatar,.hero-avatar-placeholder,.avatar-preview-img,.avatar-preview-fallback{width:2.6rem;height:2.6rem;flex:none;border-radius:50%;object-fit:cover;display:grid;place-items:center;background:var(--green);color:white;font-weight:750}
+.post-image,.post-preview-img{width:100%;max-height:70svh;object-fit:contain;border-radius:.7rem;background:var(--shade);margin-block:1rem}
+.post-engagement-row,.comments-section,.form-submit-row{padding-top:1rem;margin-top:1rem;border-top:1px solid var(--line)}
+.report{order:1;margin-left:auto}
+.report:has(form),.like-error-tooltip{width:100%}
+.report>button{border-color:transparent;text-decoration:underline;color:var(--accent)}
+fieldset{border:1px solid var(--border);margin:1rem 0;border-radius:.6rem}
+fieldset label{display:flex;gap:.6rem;padding:.35rem;align-items:center;cursor:pointer}
+input[type=radio]{width:1.2rem;height:1.2rem}
+.comments-list,.follow-users-list,.notif-list{list-style:none;padding:0}
+.comment-item,.follow-user-item{display:flex;gap:.65rem;margin-block:.8rem}
+.comment-bubble{flex:1;background:var(--shade);padding:.8rem;border-radius:.7rem}
+.comment-avatar-link{flex:none}
+.comment-bubble-header{margin-bottom:.45rem}
+.post-upload-dropzone{width:100%;display:grid;background:var(--shade);border:2px dashed var(--border);border-radius:.75rem;padding:2rem 1rem;text-align:center}
+.dropzone-icon{font-size:2.5rem}
+.post-upload-dropzone:hover .field-hint{color:inherit}
+.form-submit-row{justify-content:flex-end}
+.feed-load-more,.feed-empty{text-align:center}
+.feed-empty p,.pane-header p{margin-block:.7rem}
+.feedback-success{color:var(--green)}
+.spinner{animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}

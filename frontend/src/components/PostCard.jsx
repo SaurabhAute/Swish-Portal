@@ -60,7 +60,7 @@ const [hasReported, setHasReported] = useState(false);
       }
     } catch (err) {
       // Rollback on failure
-      setOptimisticLike(null);
+      setOptimisticLike(optimisticLike);
       setLikeError(err.response?.data?.message || 'Failed to update like. Please try again.');
     } finally {
       setLikeLoading(false);
@@ -119,11 +119,14 @@ const [hasReported, setHasReported] = useState(false);
   // Relative timestamp
   const timeAgo = getRelativeTime(post.createdAt);
 
+  const [deleteError,setDeleteError]=useState('');
   const handleDelete = async () => {
+    setDeleteError('');
     setDeleting(true);
     try {
       await onDelete(post._id);
     } catch {
+      setDeleteError('Could not delete this post. Please try again.');
       setDeleting(false);
       setShowDeleteConfirm(false);
     }
@@ -183,6 +186,7 @@ const [hasReported, setHasReported] = useState(false);
         )}
       </div>
 
+      {deleteError && <p role="alert">{deleteError}</p>}
       {/* ── Post Image ─────────────────────────── */}
       <div className="post-image-container">
         <img
@@ -210,7 +214,7 @@ const [hasReported, setHasReported] = useState(false);
         )}
         {/* Report Post Section */}
 {!isOwner && (
-  <div style={{ padding: '10px 16px' }}>
+  <div className="report">
     {!hasReported && !showReportForm && (
       <button
         type="button"
@@ -227,9 +231,9 @@ const [hasReported, setHasReported] = useState(false);
 
     {showReportForm && (
       <form onSubmit={handleReport}>
-        <h4>Report this post</h4>
+        <h2>Report this post</h2>
 
-        <fieldset>
+        <fieldset disabled={reportLoading}>
           <legend>Reason</legend>
           {['spam', 'harassment', 'inappropriate', 'other'].map(value => (
             <label key={value}>
@@ -270,7 +274,7 @@ const [hasReported, setHasReported] = useState(false);
 
         <button
           type="button"
-          onClick={() => setShowReportForm(false)}
+          disabled={reportLoading} onClick={() => setShowReportForm(false)}
           className="btn-outline-sm"
           style={{ marginLeft: '8px' }}
         >
@@ -280,13 +284,13 @@ const [hasReported, setHasReported] = useState(false);
     )}
 
     {reportMessage && (
-      <p style={{ color: 'green' }} role="status">
+      <p className="notif-success" role="status">
         {reportMessage}
       </p>
     )}
 
     {reportError && (
-      <p style={{ color: 'red' }} role="alert">
+      <p   role="alert">
         {reportError}
       </p>
     )}
@@ -309,8 +313,8 @@ const [hasReported, setHasReported] = useState(false);
             width="18"
             height="18"
             viewBox="0 0 24 24"
-            fill={isLiked ? '#ec4899' : 'none'}
-            stroke={isLiked ? '#ec4899' : 'currentColor'}
+            fill={isLiked ? 'currentColor' : 'none'}
+            stroke={isLiked ? 'currentColor' : 'currentColor'}
             strokeWidth="2"
             strokeLinecap="round"
             strokeLinejoin="round"
@@ -318,7 +322,7 @@ const [hasReported, setHasReported] = useState(false);
           >
             <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z" />
           </svg>
-          <span className="like-count-text">
+          <span aria-live="polite" className="like-count-text">
             {currentLikeCount} {currentLikeCount === 1 ? 'like' : 'likes'}
           </span>
         </button>

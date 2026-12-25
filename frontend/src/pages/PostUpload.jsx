@@ -87,7 +87,7 @@ const PostUpload = () => {
       <main id="main-content" className="profile-main-container">
         <div className="tab-pane-card" style={{ maxWidth: '680px', margin: '0 auto' }}>
           <div className="pane-header">
-            <h3>Create New Post</h3>
+            <h1>Create a post</h1>
             <p>Share a moment with your campus community</p>
           </div>
 
@@ -123,18 +123,16 @@ const PostUpload = () => {
                   </button>
                 </div>
               ) : (
-                <div
+                <button type="button"
                   className="post-upload-dropzone"
                   onClick={() => fileInputRef.current?.click()}
-                  onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') fileInputRef.current?.click(); }}
-                  role="button"
-                  tabIndex={0}
+
                   aria-label="Click to select an image"
                 >
-                  <div className="dropzone-icon">📷</div>
-                  <p className="dropzone-text">Click to select an image</p>
+                  <span aria-hidden="true" className="dropzone-icon">＋</span>
+                  <span className="dropzone-text">Select an image</span>
                   <span className="field-hint">JPEG, PNG, or WebP · Max 5 MB</span>
-                </div>
+                </button>
               )}
 
               <input
