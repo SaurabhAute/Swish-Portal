@@ -298,3 +298,13 @@ This section documents the completed Engagement slice covering likes (FR-05, AC-
 ### 9.6 Known Notes & Shortcuts
 - Standalone test suite (`npm run test:engagement`) uses in-memory Mongoose mocking so it runs completely offline without requiring network access to MongoDB Atlas.
 - Concurrency for likes and comments uses atomic MongoDB operations (`$addToSet`, `$pull`, `$inc`) ensuring strict data consistency under concurrent requests.
+
+## Run 1 handoff
+
+- `backend/utils/publicUser.js` selects public fields and maps them to id, name, avatar, bio and role. Keep contact fields out of other-user responses. `backend/utils/activeUsers.js` excludes disabled accounts from discovery. Admin user management retains the disabled flag.
+- `backend/server.js` exports the Express app. Direct startup loads the environment and connects to MongoDB. Helmet runs globally. JSON and form limits are 100 KB, with 4 MB for both profile PUT aliases.
+- `POST /api/reports` accepts postId, reason (spam, harassment, inappropriate or other) and optional details up to 300 characters. Duplicate submissions return 409. `GET /api/admin/reports` accepts reason and status. Old labels and descriptions are normalized on read, with missing reasons grouped under other.
+- Admin PATCH routes under `/api/admin/posts/:id` use `/remove` with optional removalReason and `/restore` with optional note. Removal records removedAt and removedBy. Restoration clears removal metadata. The private restoreNote is excluded from normal queries and cleared on the next removal. Both text inputs allow 300 characters. `GET /api/admin/posts/removed?page=1` returns 20 posts per page and hasMore.
+- New removals hide comments via the parent post. Previously hidden comments stay hidden because older data cannot distinguish bulk removal from individual moderation.
+- Frontend additions are `src/context/useAuth.js` and `src/styles/moderation.css`. API calls stay in `src/services/api.js`.
+- After installing dependencies, run `npm test` in backend and `npm run lint` then `npm run build` in frontend. New backend suites in `tests/` share `integration.js`. Run them individually with `npm run test:privacy`, `test:hardening`, `test:reports`, `test:restore` or `test:admin` using the same npm command prefix. The legacy flow now verifies the emailed code through a mock. Temporary MongoDB may download its binary on first use.

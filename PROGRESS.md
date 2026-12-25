@@ -1,8 +1,0 @@
-- [x] Public users and offline tests
-- [x] Hardening
-- [x] Active users
-- [x] Lint and branch audit
-- [x] Reports
-- [x] Restore
-- [x] Admin tests
-- [ ] Docs

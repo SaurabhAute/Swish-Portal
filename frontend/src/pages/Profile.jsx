@@ -407,7 +407,7 @@ const Profile = () => {
                       <img src={otherUser.avatar} alt="Profile" className="hero-avatar-img" />
                     ) : (
                       <div className="hero-avatar-placeholder">
-                        {otherUser?.name?.charAt(0) || otherUser?.email?.charAt(0)?.toUpperCase() || '?'}
+                        {otherUser?.name?.charAt(0) || '?'}
                       </div>
                     )}
                   </div>
@@ -454,9 +454,6 @@ const Profile = () => {
                       >
                         🔗 {otherFollowingCount} Following
                       </button>
-                      <span className="meta-tag">
-                        📅 Joined {formatJoined(otherUser?.createdAt)}
-                      </span>
                       <span className="meta-tag">
                         📸 {otherUserPosts.length} {otherUserPosts.length === 1 ? 'post' : 'posts'}
                       </span>
