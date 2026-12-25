@@ -308,3 +308,25 @@ This section documents the completed Engagement slice covering likes (FR-05, AC-
 - New removals hide comments via the parent post. Previously hidden comments stay hidden because older data cannot distinguish bulk removal from individual moderation.
 - Frontend additions are `src/context/useAuth.js` and `src/styles/moderation.css`. API calls stay in `src/services/api.js`.
 - After installing dependencies, run `npm test` in backend and `npm run lint` then `npm run build` in frontend. New backend suites in `tests/` share `integration.js`. Run them individually with `npm run test:privacy`, `test:hardening`, `test:reports`, `test:restore` or `test:admin` using the same npm command prefix. The legacy flow now verifies the emailed code through a mock. Temporary MongoDB may download its binary on first use.
+
+## Run 2 — Newsprint
+
+The public homepage at `/` uses local walkthrough state. Session refresh starts when the visitor leaves home. The protected feed remains at `/dashboard`. Direct links require the host to serve the SPA entry for non-API routes. The walkthrough follows normal document order, with optional motion on larger screens.
+
+Shared color, spacing and type tokens live at the top of `frontend/src/index.css`. The locally served Latin variable fonts in `frontend/public/fonts` come from Fontsource (Archivo and Inter, with OFL licenses). Admin styles use the same tokens in `styles/moderation.css`. No runtime dependencies or backend settings changed. The PR trigger includes the Run 1 branch so the stacked PR runs both CI jobs.
+
+### Browser checks
+
+From the repository root, after `npm ci` in both projects, install the optional browser tools separately. Playwright drives the actual UI and axe-core checks accessibility in Chromium.
+
+```sh
+npm install --prefix tests --no-save --package-lock=false playwright@1.66.1 axe-core@4.14.1
+npm exec --prefix tests -- playwright install chromium firefox webkit
+node tests/newsprint.cjs all chromium
+node tests/newsprint.cjs all firefox
+node tests/newsprint.cjs all webkit
+```
+
+The test builds the SPA, serves it with Express on loopback and uses the existing temporary MongoDB integration fixture. Mail and Cloudinary are simulated, external browser requests are blocked and the admin session uses a fixture token. A rejected login, duplicate report and simulated upload failure are intentional. The suite checks reflow at 320, 390, 640, 768, 1024 and 1440 CSS pixels. Chromium screenshots go to `frontend/node_modules/.ui-screens`. For manual checks, use Tab and Shift+Tab through the home links, open both profile dialogs and the notification panel, dismiss with Escape and verify focus returns. Repeat at 200% zoom and with reduced motion. Check live providers separately with configured test accounts.
+
+[Desktop home](docs/newsprint/home1440.png) · [Tablet home](docs/newsprint/home768.png) · [Phone home](docs/newsprint/home390.png) · [Feed](docs/newsprint/dashboard390.png) · [Explore](docs/newsprint/explore768.png) · [Admin](docs/newsprint/admin1440.png)

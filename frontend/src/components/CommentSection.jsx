@@ -62,7 +62,9 @@ const CommentSection = ({ postId, isOpen, onCommentCountChange }) => {
         }
       });
 
-    return () => { isMounted = false; };
+    return () => {
+      isMounted = false;
+    };
   }, [isOpen, postId]);
 
   const handleRetry = () => {
@@ -115,7 +117,6 @@ const CommentSection = ({ postId, isOpen, onCommentCountChange }) => {
       if (onCommentCountChange) {
         onCommentCountChange((prev) => prev + 1);
       }
-
     } catch (err) {
       setFeedbackMsg({
         type: 'error',
@@ -130,14 +131,17 @@ const CommentSection = ({ postId, isOpen, onCommentCountChange }) => {
     setDeletingId(commentId);
     try {
       await deleteComment(commentId);
-      setFeedbackMsg({type:'success',text:'Comment deleted.'});
+      setFeedbackMsg({ type: 'success', text: 'Comment deleted.' });
       setComments((prev) => prev.filter((c) => c._id !== commentId));
       setConfirmDeleteId(null);
       if (onCommentCountChange) {
         onCommentCountChange((prev) => Math.max(0, prev - 1));
       }
     } catch (err) {
-      setFeedbackMsg({type:'error',text:err.response?.data?.message || 'Failed to delete comment'});
+      setFeedbackMsg({
+        type: 'error',
+        text: err.response?.data?.message || 'Failed to delete comment',
+      });
     } finally {
       setDeletingId(null);
     }
@@ -227,22 +231,19 @@ const CommentSection = ({ postId, isOpen, onCommentCountChange }) => {
             const authorName = author.name || 'Unknown';
             const authorAvatar = author.profilePhotoUrl || '';
             const isCommentOwner = Boolean(
-              currentUserId && authorId && String(currentUserId) === String(authorId)
+              currentUserId && authorId && String(currentUserId) === String(authorId),
             );
-            const initials = authorName
-              .split(' ')
-              .map((w) => w.charAt(0))
-              .join('')
-              .toUpperCase()
-              .slice(0, 2) || '?';
+            const initials =
+              authorName
+                .split(' ')
+                .map((w) => w.charAt(0))
+                .join('')
+                .toUpperCase()
+                .slice(0, 2) || '?';
 
             return (
               <div key={comment._id} className="comment-item">
-                <Link
-                  to={`/profile/${authorId}`}
-                  className="comment-avatar-link"
-                  aria-label={`View ${authorName}'s profile`}
-                >
+                <div className="comment-avatar-link">
                   {authorAvatar ? (
                     <img src={authorAvatar} alt="" className="comment-avatar-img" />
                   ) : (
@@ -250,7 +251,7 @@ const CommentSection = ({ postId, isOpen, onCommentCountChange }) => {
                       {initials}
                     </div>
                   )}
-                </Link>
+                </div>
 
                 <div className="comment-bubble">
                   <div className="comment-bubble-header">
@@ -271,7 +272,7 @@ const CommentSection = ({ postId, isOpen, onCommentCountChange }) => {
                               onClick={() => handleDelete(comment._id)}
                               disabled={deletingId === comment._id}
                               className="btn-danger-xs"
-                              aria-label="Confirm delete comment"
+                              aria-label="Yes, confirm delete comment"
                             >
                               {deletingId === comment._id ? '…' : 'Yes'}
                             </button>
@@ -279,7 +280,7 @@ const CommentSection = ({ postId, isOpen, onCommentCountChange }) => {
                               type="button"
                               onClick={() => setConfirmDeleteId(null)}
                               className="btn-outline-xs"
-                              aria-label="Cancel delete"
+                              aria-label="No, cancel delete"
                             >
                               No
                             </button>

@@ -11,9 +11,6 @@ import CommentSection from './CommentSection';
  *   post       - post object from the API
  *   onDelete   - callback(postId) when the user deletes their own post
  *
- * Extension points for the Engagement teammate (Person 3):
- *   - LIKE_BUTTON_SLOT: Replace the placeholder with a real LikeButton component
- *   - COMMENT_SECTION_SLOT: Drop in a CommentSection component below the card content
  */
 const PostCard = ({ post, onDelete }) => {
   const { user } = useAuth();
@@ -90,6 +87,7 @@ const PostCard = ({ post, onDelete }) => {
       setReportError(message);
 
       if (err.response?.status === 409) {
+        setShowReportForm(false);
         setHasReported(true);
       }
     } finally {
@@ -156,14 +154,14 @@ const PostCard = ({ post, onDelete }) => {
                   onClick={handleDelete}
                   disabled={deleting}
                   className="btn-danger-sm"
-                  aria-label="Confirm delete post"
+                  aria-label="Yes, confirm delete post"
                 >
                   {deleting ? 'Deleting…' : 'Yes'}
                 </button>
                 <button
                   onClick={() => setShowDeleteConfirm(false)}
                   className="btn-outline-sm"
-                  aria-label="Cancel delete"
+                  aria-label="No, cancel delete"
                 >
                   No
                 </button>
@@ -263,7 +261,11 @@ const PostCard = ({ post, onDelete }) => {
                   }}
                 />
 
-                <button type="submit" disabled={reportLoading} className="btn-danger-sm">
+                <button
+                  type="submit"
+                  disabled={reportLoading || hasReported}
+                  className="btn-danger-sm"
+                >
                   {reportLoading ? 'Submitting...' : 'Submit Report'}
                 </button>
 
@@ -295,11 +297,7 @@ const PostCard = ({ post, onDelete }) => {
           onClick={handleLike}
           disabled={likeLoading}
           aria-pressed={isLiked}
-          aria-label={
-            isLiked
-              ? `Unlike post (${currentLikeCount} likes)`
-              : `Like post (${currentLikeCount} likes)`
-          }
+
           className={`btn-like ${isLiked ? 'btn-like-active' : ''}`}
         >
           <svg
@@ -316,6 +314,7 @@ const PostCard = ({ post, onDelete }) => {
           >
             <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z" />
           </svg>
+          <span className="visually-hidden">{isLiked ? 'Unlike post' : 'Like post'}</span>
           <span aria-live="polite" className="like-count-text">
             {currentLikeCount} {currentLikeCount === 1 ? 'like' : 'likes'}
           </span>
@@ -325,8 +324,7 @@ const PostCard = ({ post, onDelete }) => {
           type="button"
           onClick={() => setShowComments((prev) => !prev)}
           aria-expanded={showComments}
-          aria-controls={`comments-${post._id}`}
-          aria-label={`Comments (${commentCount})`}
+          aria-controls={showComments ? `comments-${post._id}` : undefined}
           className={`btn-comment-toggle ${showComments ? 'btn-comment-active' : ''}`}
         >
           <svg

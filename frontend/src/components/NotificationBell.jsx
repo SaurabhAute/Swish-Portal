@@ -184,7 +184,7 @@ const NotificationBell = () => {
         onClick={handleToggle}
         aria-expanded={isOpen}
 
-        aria-controls="notifications-panel"
+        aria-controls={isOpen ? 'notifications-panel' : undefined}
         aria-label={unreadCount > 0 ? `Notifications (${unreadCount} unread)` : 'Notifications'}
       >
         <Bell size={18} aria-hidden="true" />

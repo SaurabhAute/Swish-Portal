@@ -853,7 +853,8 @@ const ProfilePage = () => {
 
               {passwordMsg.text && (
                 <div
-                  role="status"
+                  role={passwordMsg.type === 'error' ? 'alert' : 'status'}
+                  id="password-message"
                   className={`notification-banner ${passwordMsg.type === 'success' ? 'notif-success' : 'notif-error'}`}
                 >
                   {passwordMsg.type === 'success' ? '✓ ' : ''}
@@ -867,6 +868,9 @@ const ProfilePage = () => {
                   <div className="password-input-box">
                     <input
                       id="profile-6"
+                      required
+                      autoComplete="current-password"
+                      aria-describedby={passwordMsg.text ? 'password-message' : undefined}
                       type={showCurrentPassword ? 'text' : 'password'}
                       placeholder="Enter current password"
                       value={passwordData.currentPassword}
@@ -893,6 +897,9 @@ const ProfilePage = () => {
                   <div className="password-input-box">
                     <input
                       id="profile-7"
+                      required
+                      autoComplete="new-password"
+                      aria-describedby={passwordMsg.text ? 'password-message' : undefined}
                       type={showNewPassword ? 'text' : 'password'}
                       placeholder="Minimum 6 characters"
                       value={passwordData.newPassword}
@@ -934,6 +941,9 @@ const ProfilePage = () => {
                   <div className="password-input-box">
                     <input
                       id="profile-8"
+                      required
+                      autoComplete="new-password"
+                      aria-describedby={passwordMsg.text ? 'password-message' : undefined}
                       type={showConfirmPassword ? 'text' : 'password'}
                       placeholder="Re-enter new password"
                       value={passwordData.confirmPassword}
