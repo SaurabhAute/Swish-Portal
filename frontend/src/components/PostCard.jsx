@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { useAuth } from '../context/AuthContext';
+import { useAuth } from '../context/useAuth';
 import { toggleLike, reportService } from '../services/api';
 import CommentSection from './CommentSection';
 
@@ -22,7 +22,7 @@ const PostCard = ({ post, onDelete }) => {
 
   // Report post state
 const [showReportForm, setShowReportForm] = useState(false);
-const [reportReason, setReportReason] = useState('Spam');
+const [reportReason, setReportReason] = useState('spam');
 const [reportDescription, setReportDescription] = useState('');
 const [reportLoading, setReportLoading] = useState(false);
 const [reportMessage, setReportMessage] = useState('');
@@ -229,32 +229,16 @@ const [hasReported, setHasReported] = useState(false);
       <form onSubmit={handleReport}>
         <h4>Report this post</h4>
 
-        <label htmlFor={`report-reason-${post._id}`}>
-          Reason
-        </label>
-
-        <select
-          id={`report-reason-${post._id}`}
-          value={reportReason}
-          onChange={(e) => setReportReason(e.target.value)}
-          required
-          style={{
-            display: 'block',
-            width: '100%',
-            padding: '10px',
-            margin: '8px 0',
-          }}
-        >
-          <option value="Spam">Spam</option>
-          <option value="Harassment">Harassment</option>
-          <option value="Inappropriate content">
-            Inappropriate content
-          </option>
-          <option value="False information">
-            False information
-          </option>
-          <option value="Other">Other</option>
-        </select>
+        <fieldset>
+          <legend>Reason</legend>
+          {['spam', 'harassment', 'inappropriate', 'other'].map(value => (
+            <label key={value}>
+              <input type="radio" name="reason" value={value}
+                checked={reportReason === value} onChange={() => setReportReason(value)} />
+              {value}{' '}
+            </label>
+          ))}
+        </fieldset>
 
         <label htmlFor={`report-description-${post._id}`}>
           Additional details (optional)
@@ -264,7 +248,7 @@ const [hasReported, setHasReported] = useState(false);
           id={`report-description-${post._id}`}
           value={reportDescription}
           onChange={(e) => setReportDescription(e.target.value)}
-          maxLength={500}
+          maxLength={300}
           placeholder="Explain why you are reporting this post..."
           rows={3}
           style={{

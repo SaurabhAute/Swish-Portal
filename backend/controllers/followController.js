@@ -1,3 +1,4 @@
+const { fields, summary } = require('../utils/publicUser');
 const mongoose = require('mongoose');
 const User = require('../models/User');
 const Follow = require('../models/Follow');
@@ -124,7 +125,7 @@ const getFollowers = async (req, res) => {
       .limit(limit)
       .populate({
         path: 'followerId',
-        select: 'profile.firstName profile.lastName profile.avatar role',
+        select: fields,
       });
 
     const total = await Follow.countDocuments({ followingId: id });
@@ -133,12 +134,7 @@ const getFollowers = async (req, res) => {
       .filter((f) => f.followerId)
       .map((f) => {
         const u = f.followerId;
-        return {
-          id: u._id,
-          name: `${u.profile?.firstName || ''} ${u.profile?.lastName || ''}`.trim() || 'Unknown',
-          profilePhotoUrl: u.profile?.avatar || '',
-          role: u.role || 'user',
-        };
+        return summary(u);
       });
 
     res.status(200).json({
@@ -180,7 +176,7 @@ const getFollowing = async (req, res) => {
       .limit(limit)
       .populate({
         path: 'followingId',
-        select: 'profile.firstName profile.lastName profile.avatar role',
+        select: fields,
       });
 
     const total = await Follow.countDocuments({ followerId: id });
@@ -189,12 +185,7 @@ const getFollowing = async (req, res) => {
       .filter((f) => f.followingId)
       .map((f) => {
         const u = f.followingId;
-        return {
-          id: u._id,
-          name: `${u.profile?.firstName || ''} ${u.profile?.lastName || ''}`.trim() || 'Unknown',
-          profilePhotoUrl: u.profile?.avatar || '',
-          role: u.role || 'user',
-        };
+        return summary(u);
       });
 
     res.status(200).json({

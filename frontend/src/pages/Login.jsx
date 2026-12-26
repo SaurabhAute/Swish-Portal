@@ -5,7 +5,7 @@ import PasswordInput from '../components/PasswordInput';
 import AuthButton from '../components/AuthButton';
 import SwishLogo from '../components/SwishLogo';
 import TurnstileWidget from '../components/TurnstileWidget';
-import { useAuth } from '../context/AuthContext';
+import { useAuth } from '../context/useAuth';
 import { authService } from '../services/api';
 
 const Login = () => {

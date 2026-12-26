@@ -1,3 +1,4 @@
+const { fields, summary } = require('../utils/publicUser');
 const mongoose = require('mongoose');
 const Post = require('../models/Post');
 const cloudinary = require('../config/cloudinary');
@@ -31,7 +32,7 @@ const createPost = async (req, res) => {
     // Populate author summary for the response
     await post.populate({
       path: 'authorId',
-      select: 'profile.firstName profile.lastName profile.avatar email',
+      select: fields,
     });
 
     const currentUserId = req.user?._id || req.user?.id;
@@ -72,7 +73,7 @@ const getFeed = async (req, res) => {
       .limit(limit + 1) // fetch one extra to determine hasMore
       .populate({
         path: 'authorId',
-        select: 'profile.firstName profile.lastName profile.avatar email',
+        select: fields,
       });
 
     const hasMore = posts.length > limit;
@@ -122,7 +123,7 @@ const getUserPosts = async (req, res) => {
       .limit(limit + 1)
       .populate({
         path: 'authorId',
-        select: 'profile.firstName profile.lastName profile.avatar email',
+        select: fields,
       });
 
     const hasMore = posts.length > limit;
@@ -250,12 +251,7 @@ const toggleLike = async (req, res) => {
 function formatPost(post, currentUserId) {
   const author = post.authorId;
   const isPopulated = author && typeof author === 'object' && author._id;
-  const authorSummary = isPopulated
-    ? {
-        id: author._id,
-        name: `${author.profile?.firstName || ''} ${author.profile?.lastName || ''}`.trim() || author.email?.split('@')[0] || 'Unknown',
-        profilePhotoUrl: author.profile?.avatar || '',
-      }
+  const authorSummary = isPopulated ? summary(author)
     : { id: author || null, name: 'Unknown', profilePhotoUrl: '' };
 
   const likesArray = Array.isArray(post.likes) ? post.likes : [];

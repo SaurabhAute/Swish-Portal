@@ -20,19 +20,13 @@ const reportSchema = new mongoose.Schema(
     reason: {
       type: String,
       required: true,
-      enum: [
-        'Spam',
-        'Harassment',
-        'Inappropriate content',
-        'False information',
-        'Other',
-      ],
+      enum: ['spam', 'harassment', 'inappropriate', 'other'],
     },
 
-    description: {
+    details: {
       type: String,
       trim: true,
-      maxlength: 500,
+      maxlength: 300,
       default: '',
     },
 

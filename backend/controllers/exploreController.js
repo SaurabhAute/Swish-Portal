@@ -1,3 +1,5 @@
+const { activeUserFilter } = require('../utils/activeUsers');
+const { fields, publicUser, summary, nameFilter, userLimit } = require('../utils/publicUser');
 
 const Post = require('../models/Post');
 const User = require('../models/User');
@@ -6,7 +8,7 @@ const Follow = require('../models/Follow');
 // GET /api/explore/trending
 const getTrendingPosts = async (req, res) => {
   try {
-    const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 20, 1), 50);
+    const limit = userLimit(req.query.limit);
 
     const candidateLimit = Math.min(Math.max(limit * 3, 40), 80);
 
@@ -16,13 +18,14 @@ const getTrendingPosts = async (req, res) => {
       .limit(candidateLimit)
       .populate({
         path: 'authorId',
-        select: 'profile.firstName profile.lastName profile.avatar',
+        match: activeUserFilter(),
+        select: fields,
       })
       .lean();
 
     const currentUserId = req.user._id || req.user.id;
 
-    const trending = posts
+    const trending = posts.filter(post => post.authorId)
       .sort((a, b) => {
         const scoreA = (a.likes?.length || 0) * 2 +
           Math.max(0, 24 - (Date.now() - new Date(a.createdAt).getTime()) / 3600000);
@@ -45,13 +48,7 @@ const getTrendingPosts = async (req, res) => {
             (id) => id.toString() === currentUserId.toString()
           ),
           createdAt: post.createdAt,
-          author: {
-            id: author?._id,
-            name: author
-              ? `${author.profile?.firstName || ''} ${author.profile?.lastName || ''}`.trim() || 'User'
-              : 'Unknown',
-            profilePhotoUrl: author?.profile?.avatar || '',
-          },
+          author: summary(author),
         };
       });
 
@@ -67,21 +64,17 @@ const getSuggestedUsers = async (req, res) => {
   try {
     const currentUserId = req.user._id || req.user.id;
     const { search = '' } = req.query;
-    const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 20, 1), 50);
+    const limit = userLimit(req.query.limit);
 
     const query = {
+      ...activeUserFilter(),
       _id: { $ne: currentUserId },
     };
 
-    if (search.trim()) {
-      query.$or = [
-        { 'profile.firstName': { $regex: search.trim(), $options: 'i' } },
-        { 'profile.lastName': { $regex: search.trim(), $options: 'i' } },
-      ];
-    }
+    Object.assign(query, nameFilter(search));
 
     const users = await User.find(query)
-      .select('profile.firstName profile.lastName profile.avatar profile.bio createdAt')
+      .select(fields)
       .limit(50)
       .lean();
 
@@ -107,10 +100,7 @@ const getSuggestedUsers = async (req, res) => {
 
     const suggestions = users
       .map((user) => ({
-        id: user._id,
-        name: `${user.profile?.firstName || ''} ${user.profile?.lastName || ''}`.trim() || 'User',
-        avatar: user.profile?.avatar || '',
-        bio: user.profile?.bio || '',
+        ...publicUser(user),
         followersCount: countMap.get(user._id.toString()) || 0,
         isFollowing: followingSet.has(user._id.toString()),
       }))

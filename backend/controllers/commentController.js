@@ -1,3 +1,4 @@
+const { fields, summary } = require('../utils/publicUser');
 const mongoose = require('mongoose');
 const Comment = require('../models/Comment');
 const Post = require('../models/Post');
@@ -42,7 +43,7 @@ const addComment = async (req, res) => {
     const postUpdatePromise = Post.findByIdAndUpdate(postId, { $inc: { commentCount: 1 } });
     const populatePromise = comment.populate({
       path: 'authorId',
-      select: 'profile.firstName profile.lastName profile.avatar email',
+      select: fields,
     });
     const notifyPromise = post.authorId && post.authorId.toString() !== currentUserId.toString()
       ? createNotification({
@@ -103,7 +104,7 @@ const getComments = async (req, res) => {
       .limit(limit + 1)
       .populate({
         path: 'authorId',
-        select: 'profile.firstName profile.lastName profile.avatar email',
+        select: fields,
       });
 
     const hasMore = comments.length > limit;
@@ -169,12 +170,7 @@ const deleteComment = async (req, res) => {
 function formatComment(comment) {
   const author = comment.authorId;
   const isPopulated = author && typeof author === 'object' && author._id;
-  const authorSummary = isPopulated
-    ? {
-        id: author._id,
-        name: `${author.profile?.firstName || ''} ${author.profile?.lastName || ''}`.trim() || author.email?.split('@')[0] || 'Unknown',
-        profilePhotoUrl: author.profile?.avatar || '',
-      }
+  const authorSummary = isPopulated ? summary(author)
     : { id: author || null, name: 'Unknown', profilePhotoUrl: '' };
 
   return {

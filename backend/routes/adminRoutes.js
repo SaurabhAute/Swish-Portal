@@ -8,6 +8,8 @@ const requireRole = require('../middleware/requireRole');
 const {
   getReports,
   removePost,
+  restorePost,
+  getRemovedPosts,
   updateReportStatus,
   getDashboardStats,
   getAllUsers,
@@ -31,6 +33,8 @@ router.get('/reports', getReports);
 
 // Remove a post
 router.patch('/posts/:id/remove', removePost);
+router.patch('/posts/:id/restore', restorePost);
+router.get('/posts/removed', getRemovedPosts);
 
 // Update report status
 router.patch('/reports/:id/status', updateReportStatus);

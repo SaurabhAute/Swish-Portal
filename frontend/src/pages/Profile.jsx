@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { useNavigate, Link, useParams } from 'react-router-dom';
-import { useAuth } from '../context/AuthContext';
+import { useAuth } from '../context/useAuth';
 import {
   userService,
   postService,
@@ -403,11 +403,11 @@ const Profile = () => {
                 <div className="hero-cover-bg"></div>
                 <div className="hero-content">
                   <div className="hero-avatar-container">
-                    {otherUser?.profile?.avatar ? (
-                      <img src={otherUser.profile.avatar} alt="Profile" className="hero-avatar-img" />
+                    {otherUser?.avatar ? (
+                      <img src={otherUser.avatar} alt="Profile" className="hero-avatar-img" />
                     ) : (
                       <div className="hero-avatar-placeholder">
-                        {otherUser?.profile?.firstName?.charAt(0) || otherUser?.email?.charAt(0)?.toUpperCase() || '?'}
+                        {otherUser?.name?.charAt(0) || '?'}
                       </div>
                     )}
                   </div>
@@ -415,9 +415,7 @@ const Profile = () => {
                   <div className="hero-user-details">
                     <div className="hero-name-row">
                       <h2>
-                        {otherUser?.profile?.firstName || otherUser?.profile?.lastName
-                          ? `${otherUser.profile.firstName || ''} ${otherUser.profile.lastName || ''}`.trim()
-                          : otherUser?.email?.split('@')[0] || 'User'}
+                        {otherUser?.name || 'User'}
                       </h2>
                       <span className={`role-badge role-badge-${otherUser?.role || 'user'}`}>
                         {otherUser?.role?.toUpperCase()}
@@ -437,13 +435,13 @@ const Profile = () => {
                         <span>⚠️ {followError}</span>
                       </div>
                     )}
-                    {otherUser?.profile?.bio && <p className="hero-bio">“{otherUser.profile.bio}”</p>}
+                    {otherUser?.bio && <p className="hero-bio">“{otherUser.bio}”</p>}
 
                     <div className="hero-meta-row">
                       <button
                         type="button"
                         className="meta-tag meta-tag-clickable"
-                        onClick={() => openFollowModal('followers', id, otherUser?.profile?.firstName || 'User')}
+                        onClick={() => openFollowModal('followers', id, otherUser?.name || 'User')}
                         aria-label={`View ${otherFollowersCount} followers`}
                       >
                         👥 {otherFollowersCount} {otherFollowersCount === 1 ? 'Follower' : 'Followers'}
@@ -451,14 +449,11 @@ const Profile = () => {
                       <button
                         type="button"
                         className="meta-tag meta-tag-clickable"
-                        onClick={() => openFollowModal('following', id, otherUser?.profile?.firstName || 'User')}
+                        onClick={() => openFollowModal('following', id, otherUser?.name || 'User')}
                         aria-label={`View ${otherFollowingCount} following`}
                       >
                         🔗 {otherFollowingCount} Following
                       </button>
-                      <span className="meta-tag">
-                        📅 Joined {formatJoined(otherUser?.createdAt)}
-                      </span>
                       <span className="meta-tag">
                         📸 {otherUserPosts.length} {otherUserPosts.length === 1 ? 'post' : 'posts'}
                       </span>
@@ -470,7 +465,7 @@ const Profile = () => {
               {/* Other User's Posts Section */}
               <section aria-label="User posts" style={{ marginTop: '1.5rem' }}>
                 <h3 style={{ fontSize: '1.2rem', fontWeight: 700, marginBottom: '1rem', color: 'var(--text-primary)' }}>
-                  Posts by {otherUser?.profile?.firstName || 'this user'}
+                  Posts by {otherUser?.name || 'this user'}
                 </h3>
 
                 {otherUserPosts.length === 0 ? (

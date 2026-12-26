@@ -286,12 +286,18 @@ export const adminService = {
   },
 
   // Get all reports, optionally filtered by status
-  getReports: async (status) => {
+  getReports: async (status, reason) => {
     const response = await api.get('/admin/reports', {
-      params: status ? { status } : {},
+      params: { status: status || undefined, reason: reason || undefined },
     });
     return response.data;
   },
+
+  getRemovedPosts: async page =>
+    (await api.get('/admin/posts/removed', { params: { page } })).data,
+
+  restorePost: async (id, note) =>
+    (await api.patch('/admin/posts/' + id + '/restore', { note })).data,
 
   // Remove a post
   removePost: async (postId) => {
@@ -354,11 +360,11 @@ export const adminService = {
 
 export const reportService = {
   // Submit a report for a post
-  createReport: async (postId, reason, description = '') => {
+  createReport: async (postId, reason, details = '') => {
     const response = await api.post('/reports', {
       postId,
       reason,
-      description,
+      details,
     });
 
     return response.data;

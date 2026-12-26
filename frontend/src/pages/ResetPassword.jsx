@@ -5,12 +5,10 @@ import AuthInput from '../components/AuthInput';
 import AuthButton from '../components/AuthButton';
 import SwishLogo from '../components/SwishLogo';
 import { authService } from '../services/api';
-import { useAuth } from '../context/AuthContext';
 
 const ResetPassword = () => {
   const { token: routeToken } = useParams();
   const navigate = useNavigate();
-  const { login } = useAuth();
 
   const [token, setToken] = useState(routeToken || '');
   const [password, setPassword] = useState('');

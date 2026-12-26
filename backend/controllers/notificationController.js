@@ -1,3 +1,4 @@
+const { fields, summary } = require('../utils/publicUser');
 const mongoose = require('mongoose');
 const Notification = require('../models/Notification');
 
@@ -32,21 +33,7 @@ const createNotification = async ({ recipient, sender, type, post = null, commen
 };
 
 function formatSenderSummary(sender) {
-  const isPopulated = sender && typeof sender === 'object' && sender._id;
-  if (!isPopulated) {
-    return {
-      id: sender || null,
-      name: 'Someone',
-      profilePhotoUrl: '',
-    };
-  }
-
-  const fullName = `${sender.profile?.firstName || ''} ${sender.profile?.lastName || ''}`.trim();
-  return {
-    id: sender._id,
-    name: fullName || 'Someone',
-    profilePhotoUrl: sender.profile?.avatar || '',
-  };
+  return sender?._id ? summary(sender) : { id: sender || null, name: 'Someone', profilePhotoUrl: '' };
 }
 
 function buildNotificationMessage(senderName, type) {
@@ -105,7 +92,7 @@ const getNotifications = async (req, res) => {
         .limit(limit)
         .populate({
           path: 'sender',
-          select: 'profile.firstName profile.lastName profile.avatar',
+          select: fields,
         })
         .populate({
           path: 'post',

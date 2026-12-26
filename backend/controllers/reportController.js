@@ -6,7 +6,11 @@ const Post = require('../models/Post');
 // Submit a report for a post
 const createReport = async (req, res) => {
   try {
-    const { postId, reason, description } = req.body;
+    const { postId, reason, details = '' } = req.body || {};
+    if (!Report.schema.path('reason').enumValues.includes(reason) ||
+        typeof details !== 'string' || details.length > 300) {
+      return res.status(400).json({ message: 'Choose a valid reason and enter at most 300 characters.' });
+    }
 
     // Check required fields
     if (!postId || !reason) {
@@ -50,7 +54,7 @@ const createReport = async (req, res) => {
       postId,
       reportedBy: req.user._id,
       reason,
-      description: description || '',
+      details,
     });
 
     return res.status(201).json({

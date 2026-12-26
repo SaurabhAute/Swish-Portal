@@ -416,3 +416,15 @@ npm run dev        # Starts Vite dev server on http://localhost:5173
 npm run lint       # Runs ESLint (0 errors)
 npm run build      # Production build check
 ```
+
+## Run 1 security and moderation
+
+Public users expose `id`, `name`, `avatar`, `bio` and `role`. Profile and Explore responses can add follow counts and state. Author and sender summaries keep `profilePhotoUrl` for compatibility. Your own profile retains contact fields. Discovery searches literal first and last names, caps pages at 50 users and excludes disabled accounts.
+
+Helmet sets response headers. JSON and form bodies have a 100 KB limit. Profile updates via PUT on `/api/users/profile` and `/api/users/me` accept up to 4 MB, including base64 avatars subject to existing image validation.
+
+Report a post once with `spam`, `harassment`, `inappropriate` or `other` and up to 300 optional detail characters. Admins can filter reports by reason and status. Use **Removed posts** on the admin dashboard to restore a post.
+
+### Local checks
+
+Run `npm ci` in each app directory. In `backend`, run `npm test` for every suite. In `frontend`, run `npm run lint` and `npm run build`. Integration tests use Supertest and temporary MongoDB with dummy credentials and mocked external services. No .env or Atlas connection is required. The first run may download a MongoDB binary.
