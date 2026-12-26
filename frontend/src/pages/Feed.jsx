@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/useAuth';
 import { postService } from '../services/api';
 import PostCard from '../components/PostCard';
@@ -8,6 +8,8 @@ import Navbar from '../components/Navbar';
 const Feed = () => {
   const { user } = useAuth();
 
+  const { state } = useLocation();
+  const [notice, setNotice] = useState(state?.notice || '');
   const [posts, setPosts] = useState([]);
   const [nextCursor, setNextCursor] = useState(null);
   const [hasMore, setHasMore] = useState(false);
@@ -15,7 +17,8 @@ const Feed = () => {
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState('');
 
-  const userInitial = user?.profile?.firstName?.charAt(0) || user?.email?.charAt(0)?.toUpperCase() || '?';
+  const userInitial =
+    user?.profile?.firstName?.charAt(0) || user?.email?.charAt(0)?.toUpperCase() || '?';
 
   // Load initial feed
   const loadFeed = async () => {
@@ -35,7 +38,8 @@ const Feed = () => {
 
   useEffect(() => {
     let isMounted = true;
-    postService.getFeed({ limit: 10 })
+    postService
+      .getFeed({ limit: 10 })
       .then((data) => {
         if (isMounted) {
           setPosts(data.posts);
@@ -54,7 +58,9 @@ const Feed = () => {
         }
       });
 
-    return () => { isMounted = false; };
+    return () => {
+      isMounted = false;
+    };
   }, []);
 
   // Load more posts
@@ -76,6 +82,7 @@ const Feed = () => {
   // Delete post handler
   const handleDelete = async (postId) => {
     await postService.deletePost(postId);
+    setNotice('Post deleted.');
     setPosts((prev) => prev.filter((p) => p._id !== postId));
   };
 
@@ -84,7 +91,8 @@ const Feed = () => {
       <Navbar />
 
       <main id="main-content" className="feed-main-container">
-        {/* Create Post CTA */}
+        <h1>Campus feed</h1>
+        <p role="status">{notice}</p>
         <div className="feed-create-cta">
           <div className="feed-cta-left">
             {user?.profile?.avatar ? (
@@ -94,7 +102,11 @@ const Feed = () => {
             )}
             <span className="feed-cta-text">What's on your mind?</span>
           </div>
-          <Link to="/create" className="btn-primary" style={{ textDecoration: 'none', padding: '0.55rem 1.25rem', fontSize: '0.88rem' }}>
+          <Link
+            to="/create"
+            className="btn-primary"
+            style={{ textDecoration: 'none', padding: '0.55rem 1.25rem', fontSize: '0.88rem' }}
+          >
             📷 New Post
           </Link>
         </div>
@@ -102,7 +114,16 @@ const Feed = () => {
         {/* ── Feed Content ─────────────────────── */}
         {loading ? (
           <div className="feed-loading" role="status" aria-label="Loading feed">
-            <svg className="spinner" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="var(--accent-purple)" strokeWidth="2.5" aria-hidden="true">
+            <svg
+              className="spinner"
+              width="32"
+              height="32"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="var(--green)"
+              strokeWidth="2.5"
+              aria-hidden="true"
+            >
               <circle cx="12" cy="12" r="10" strokeDasharray="31.4 31.4" strokeLinecap="round" />
             </svg>
             <p>Loading feed…</p>
@@ -119,7 +140,16 @@ const Feed = () => {
             <div className="feed-empty-icon">📸</div>
             <h3>No posts yet</h3>
             <p>Be the first to share a moment with your campus community!</p>
-            <Link to="/create" className="btn-primary" style={{ textDecoration: 'none', marginTop: '1rem', display: 'inline-flex', padding: '0.65rem 1.5rem' }}>
+            <Link
+              to="/create"
+              className="btn-primary"
+              style={{
+                textDecoration: 'none',
+                marginTop: '1rem',
+                display: 'inline-flex',
+                padding: '0.65rem 1.5rem',
+              }}
+            >
               Create Your First Post
             </Link>
           </div>

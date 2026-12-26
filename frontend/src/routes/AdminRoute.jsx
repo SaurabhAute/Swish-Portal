@@ -15,10 +15,10 @@ const AdminRoute = () => {
           justifyContent: 'center',
           alignItems: 'center',
           background: 'var(--bg-dark)',
-          color: 'white',
+          color: 'var(--ink)',
         }}
       >
-        <p>Loading...</p>
+        <p role="status">Loading...</p>
       </div>
     );
   }
