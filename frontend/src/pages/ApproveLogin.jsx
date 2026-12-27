@@ -40,20 +40,15 @@ const ApproveLogin = () => {
     <div className="auth-layout">
       <SwishLogo />
 
-      <div className="auth-content">
-        <div className="mobile-logo">
-          <div className="brand-logo">SWISH</div>
-          <p>Connect. Create. Share.</p>
-        </div>
-
+      <main id="main-content" className="auth-content">
         <div className="glass-card">
-          <div className="card-header">
-            <h2>
+          <div className="card-header" aria-live="polite">
+            <h1>
               {status === 'confirm' && (action === 'approve' ? 'Approve Login?' : 'Block Login?')}
               {status === 'approved' && 'Login Approved'}
               {status === 'denied' && 'Login Blocked'}
               {status === 'error' && 'Approval Failed'}
-            </h2>
+            </h1>
             <p>{message}</p>
           </div>
 
@@ -84,7 +79,7 @@ const ApproveLogin = () => {
             </Link>
           </div>
         </div>
-      </div>
+      </main>
     </div>
   );
 };

@@ -1,0 +1,57 @@
+.profile-nav-header.signed-in-nav {
+  gap: .65rem 1.25rem;
+  border-bottom: 4px double var(--ink);
+  background: var(--card);
+}
+
+.signed-in-nav .nav-brand {
+  gap: .65rem;
+}
+
+.signed-in-nav .brand-logo-text {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-size: clamp(1.55rem, 3vw, 2.15rem);
+  line-height: 1;
+}
+
+.signed-in-nav .brand-logo-text span {
+  color: var(--accent);
+}
+
+.signed-in-nav .nav-badge {
+  border-inline-start: 1px solid var(--line);
+  padding-inline-start: .65rem;
+}
+
+.signed-in-nav .nav-links {
+  gap: .2rem;
+}
+
+.signed-in-nav .nav-item,
+.nav-mobile-drawer .nav-mobile-item {
+  align-items: center;
+  gap: .45rem;
+  min-height: 44px;
+  font-weight: 700;
+}
+
+.signed-in-nav .nav-item {
+  display: inline-flex;
+  padding-inline: .65rem;
+}
+
+.nav-mobile-drawer .nav-mobile-item {
+  display: flex;
+}
+
+.signed-in-nav .nav-item-active,
+.nav-mobile-drawer .nav-item-active {
+  color: var(--accent);
+  background: var(--shade);
+}
+
+.signed-in-nav .nav-user-info {
+  gap: .45rem;
+}

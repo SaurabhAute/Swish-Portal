@@ -1,4 +1,4 @@
-import { useState, useRef } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { postService } from '../services/api';
 import Navbar from '../components/Navbar';
@@ -18,6 +18,14 @@ const PostUpload = () => {
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
 
+  useEffect(() => {
+    if (!success) return;
+    const timer = setTimeout(
+      () => navigate('/dashboard', { state: { notice: 'Post published.' } }),
+      2000,
+    );
+    return () => clearTimeout(timer);
+  }, [success, navigate]);
   // Validate and preview image
   const handleFileChange = (e) => {
     const file = e.target.files?.[0];
@@ -60,6 +68,7 @@ const PostUpload = () => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (loading) return;
     setError('');
     setSuccess('');
 
@@ -73,7 +82,6 @@ const PostUpload = () => {
     try {
       await postService.createPost(imageFile, caption);
       setSuccess('Post created successfully! Redirecting to feed…');
-      setTimeout(() => navigate('/dashboard'), 1200);
     } catch (err) {
       setError(err.response?.data?.message || 'Failed to create post. Please try again.');
       setLoading(false);
@@ -87,14 +95,14 @@ const PostUpload = () => {
       <main id="main-content" className="profile-main-container">
         <div className="tab-pane-card" style={{ maxWidth: '680px', margin: '0 auto' }}>
           <div className="pane-header">
-            <h3>Create New Post</h3>
+            <h1>Create a post</h1>
             <p>Share a moment with your campus community</p>
           </div>
 
           {/* Feedback banners */}
           {error && (
             <div className="notification-banner notif-error" role="alert">
-              ⚠️ {error}
+              {error}
             </div>
           )}
           {success && (
@@ -115,6 +123,7 @@ const PostUpload = () => {
                   <img src={imagePreview} alt="Preview of post" className="post-preview-img" />
                   <button
                     type="button"
+                    disabled={loading}
                     onClick={handleRemoveImage}
                     className="btn-outline btn-remove-photo"
                     aria-label="Remove selected image"
@@ -123,18 +132,17 @@ const PostUpload = () => {
                   </button>
                 </div>
               ) : (
-                <div
+                <button
+                  type="button"
                   className="post-upload-dropzone"
                   onClick={() => fileInputRef.current?.click()}
-                  onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') fileInputRef.current?.click(); }}
-                  role="button"
-                  tabIndex={0}
-                  aria-label="Click to select an image"
                 >
-                  <div className="dropzone-icon">📷</div>
-                  <p className="dropzone-text">Click to select an image</p>
+                  <span aria-hidden="true" className="dropzone-icon">
+                    ＋
+                  </span>
+                  <span className="dropzone-text">Select an image</span>
                   <span className="field-hint">JPEG, PNG, or WebP · Max 5 MB</span>
-                </div>
+                </button>
               )}
 
               <input
@@ -151,9 +159,12 @@ const PostUpload = () => {
             <div className="input-field-group">
               <div className="field-label-row">
                 <label htmlFor="post-caption">Caption</label>
-                <span className="char-count" aria-live="polite">{caption.length}/{MAX_CAPTION}</span>
+                <span className="char-count" aria-live="polite">
+                  {caption.length}/{MAX_CAPTION}
+                </span>
               </div>
               <textarea
+                disabled={loading}
                 id="post-caption"
                 name="caption"
                 rows="3"
@@ -166,7 +177,11 @@ const PostUpload = () => {
             </div>
 
             <div className="form-submit-row">
-              <Link to="/dashboard" className="btn-outline" style={{ textDecoration: 'none', marginRight: '0.75rem' }}>
+              <Link
+                to="/dashboard"
+                className="btn-outline"
+                style={{ textDecoration: 'none', marginRight: '0.75rem' }}
+              >
                 Cancel
               </Link>
               <button
@@ -177,8 +192,23 @@ const PostUpload = () => {
               >
                 {loading ? (
                   <>
-                    <svg className="spinner" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true">
-                      <circle cx="12" cy="12" r="10" strokeDasharray="31.4 31.4" strokeLinecap="round" />
+                    <svg
+                      className="spinner"
+                      width="18"
+                      height="18"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2.5"
+                      aria-hidden="true"
+                    >
+                      <circle
+                        cx="12"
+                        cy="12"
+                        r="10"
+                        strokeDasharray="31.4 31.4"
+                        strokeLinecap="round"
+                      />
                     </svg>
                     Uploading…
                   </>

@@ -18,7 +18,7 @@ const VerifyEmail = () => {
   const [cooldown, setCooldown] = useState(location.state?.codeSent ? 60 : 0);
   const [error, setError] = useState('');
   const [infoMessage, setInfoMessage] = useState(
-    location.state?.message || 'Enter the 6-digit verification code sent to your email.'
+    location.state?.message || 'Enter the 6-digit verification code sent to your email.',
   );
 
   useEffect(() => {
@@ -70,21 +70,19 @@ const VerifyEmail = () => {
     <div className="auth-layout">
       <SwishLogo />
 
-      <div className="auth-content">
-        <div className="mobile-logo">
-          <div className="brand-logo">SWISH</div>
-          <p>Connect. Create. Share.</p>
-        </div>
-
+      <main id="main-content" className="auth-content">
         <div className="glass-card">
-          <div className="card-header">
-            <h2>Verify your email</h2>
+          <div className="card-header" aria-live="polite">
+            <h1>Verify your email</h1>
             <p>{infoMessage}</p>
           </div>
 
-          <form onSubmit={handleSubmit}>
+          <form aria-describedby={error ? 'form-error' : undefined} onSubmit={handleSubmit}>
             <AuthInput
               id="email"
+              required
+              autoComplete="email"
+              aria-describedby={error ? 'form-error' : undefined}
               label="Email"
               type="email"
               placeholder="Enter your email"
@@ -97,6 +95,9 @@ const VerifyEmail = () => {
 
             <AuthInput
               id="code"
+              required
+              autoComplete="one-time-code"
+              aria-describedby={error ? 'form-error' : undefined}
               label="6-Digit Code"
               type="text"
               placeholder="123456"
@@ -107,7 +108,11 @@ const VerifyEmail = () => {
               }}
             />
 
-            {error && <div className="error-banner">{error}</div>}
+            {error && (
+              <div role="alert" id="form-error" className="error-banner">
+                {error}
+              </div>
+            )}
 
             <AuthButton type="submit" isLoading={loading}>
               Verify Email
@@ -131,10 +136,13 @@ const VerifyEmail = () => {
           </div>
 
           <div className="auth-footer">
-            Already verified? <Link to="/login" className="auth-link">Sign in</Link>
+            Already verified?{' '}
+            <Link to="/login" className="auth-link">
+              Sign in
+            </Link>
           </div>
         </div>
-      </div>
+      </main>
     </div>
   );
 };
