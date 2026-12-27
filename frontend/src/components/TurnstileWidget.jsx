@@ -25,7 +25,7 @@ const TurnstileWidget = ({ onVerify, onExpire }) => {
 
       widgetIdRef.current = window.turnstile.render(containerRef.current, {
         sitekey: siteKey,
-        theme: 'light', size: 'compact',
+        theme: 'dark',
         callback: (token) => onVerifyRef.current?.(token),
         'expired-callback': () => onExpireRef.current?.(),
         'error-callback': () => onExpireRef.current?.(),

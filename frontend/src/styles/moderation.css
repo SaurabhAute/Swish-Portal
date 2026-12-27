@@ -1,84 +1,12 @@
-.profile-page-wrapper main.admin {
-  margin-bottom: 12rem;
+.moderation { margin-block: 1rem; color: var(--text-primary); }
+.moderation article { padding: 1rem; border-bottom: 1px solid var(--border); }
+.moderation img { max-width: 100%; max-height: 16rem; }
+.moderation button {
+  margin-right: .5rem;
+  padding: .5rem 1rem;
+  background: var(--bg-card);
+  color: var(--text-primary);
+  border: 1px solid var(--border);
+  cursor: pointer;
 }
-.admin h2 {
-  font-size: clamp(1.6rem, 4vw, 2.4rem);
-  margin: 2rem 0 1rem;
-}
-.admin h3 {
-  font-size: 1.1rem;
-  margin-block: 0.5rem;
-}
-.overview,
-.admin-users {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
-  gap: 0.8rem;
-}
-.admin-users {
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
-  margin-block: 1rem;
-}
-.stat,
-.admin-users > div,
-.report-card {
-  background: var(--card);
-  padding: 1rem;
-  border-radius: 1rem;
-  border: 1px solid var(--line);
-}
-.stat strong {
-  font: 850 3rem var(--display);
-  color: var(--green);
-}
-.stat:nth-child(4) strong {
-  color: var(--accent);
-}
-.admin-feedback {
-  position: fixed;
-  bottom: 0.75rem;
-  left: 50%;
-  transform: translateX(-50%);
-  width: min(92vw, 36rem);
-  z-index: 2;
-  pointer-events: none;
-}
-.admin-feedback p:not(:empty),
-.admin-feedback [role='alert'] {
-  background: var(--card);
-  padding: 0.75rem;
-  border: 1px solid;
-  border-radius: 1rem;
-  pointer-events: auto;
-}
-html:has(.admin) {
-  scroll-padding-bottom: 9rem;
-}
-.admin button {
-  margin: 0.5rem 0.5rem 0.5rem 0;
-}
-.admin img {
-  max-height: 16rem;
-  border-radius: 0.5rem;
-  margin-block: 1rem;
-}
-.admin select {
-  max-width: 22rem;
-  display: block;
-  margin-block: 0.4rem;
-}
-.report-card,
-.moderation article {
-  margin-block: 1rem;
-}
-.report-card p {
-  margin-block: 0.45rem;
-}
-nav.moderation {
-  border-block: 1px solid;
-  margin-block: 1.5rem;
-}
-.admin hr {
-  border: 0;
-  border-top: 1px solid var(--line);
-}
+.moderation button[aria-pressed="true"] { border-color: var(--accent-purple); }

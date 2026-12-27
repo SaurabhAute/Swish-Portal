@@ -4,7 +4,7 @@ on:
   push:
     branches: [main, feature/run1-fixes]
   pull_request:
-    branches: [main, feature/run1-fixes]
+    branches: [main]
 
 jobs:
   backend:

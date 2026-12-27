@@ -62,9 +62,7 @@ const CommentSection = ({ postId, isOpen, onCommentCountChange }) => {
         }
       });
 
-    return () => {
-      isMounted = false;
-    };
+    return () => { isMounted = false; };
   }, [isOpen, postId]);
 
   const handleRetry = () => {
@@ -117,6 +115,7 @@ const CommentSection = ({ postId, isOpen, onCommentCountChange }) => {
       if (onCommentCountChange) {
         onCommentCountChange((prev) => prev + 1);
       }
+      setTimeout(() => setFeedbackMsg({ type: '', text: '' }), 3000);
     } catch (err) {
       setFeedbackMsg({
         type: 'error',
@@ -131,17 +130,13 @@ const CommentSection = ({ postId, isOpen, onCommentCountChange }) => {
     setDeletingId(commentId);
     try {
       await deleteComment(commentId);
-      setFeedbackMsg({ type: 'success', text: 'Comment deleted.' });
       setComments((prev) => prev.filter((c) => c._id !== commentId));
       setConfirmDeleteId(null);
       if (onCommentCountChange) {
         onCommentCountChange((prev) => Math.max(0, prev - 1));
       }
     } catch (err) {
-      setFeedbackMsg({
-        type: 'error',
-        text: err.response?.data?.message || 'Failed to delete comment',
-      });
+      alert(err.response?.data?.message || 'Failed to delete comment');
     } finally {
       setDeletingId(null);
     }
@@ -187,7 +182,7 @@ const CommentSection = ({ postId, isOpen, onCommentCountChange }) => {
             className={`comment-feedback-banner ${
               feedbackMsg.type === 'success' ? 'feedback-success' : 'feedback-error'
             }`}
-            role={feedbackMsg.type === 'success' ? 'status' : 'alert'}
+            role="alert"
           >
             {feedbackMsg.type === 'success' ? '✓ ' : '⚠️ '}
             {feedbackMsg.text}
@@ -204,7 +199,7 @@ const CommentSection = ({ postId, isOpen, onCommentCountChange }) => {
             height="20"
             viewBox="0 0 24 24"
             fill="none"
-            stroke="var(--green)"
+            stroke="var(--accent-purple)"
             strokeWidth="2.5"
             aria-hidden="true"
           >
@@ -231,19 +226,22 @@ const CommentSection = ({ postId, isOpen, onCommentCountChange }) => {
             const authorName = author.name || 'Unknown';
             const authorAvatar = author.profilePhotoUrl || '';
             const isCommentOwner = Boolean(
-              currentUserId && authorId && String(currentUserId) === String(authorId),
+              currentUserId && authorId && String(currentUserId) === String(authorId)
             );
-            const initials =
-              authorName
-                .split(' ')
-                .map((w) => w.charAt(0))
-                .join('')
-                .toUpperCase()
-                .slice(0, 2) || '?';
+            const initials = authorName
+              .split(' ')
+              .map((w) => w.charAt(0))
+              .join('')
+              .toUpperCase()
+              .slice(0, 2) || '?';
 
             return (
               <div key={comment._id} className="comment-item">
-                <div className="comment-avatar-link">
+                <Link
+                  to={`/profile/${authorId}`}
+                  className="comment-avatar-link"
+                  aria-label={`View ${authorName}'s profile`}
+                >
                   {authorAvatar ? (
                     <img src={authorAvatar} alt="" className="comment-avatar-img" />
                   ) : (
@@ -251,7 +249,7 @@ const CommentSection = ({ postId, isOpen, onCommentCountChange }) => {
                       {initials}
                     </div>
                   )}
-                </div>
+                </Link>
 
                 <div className="comment-bubble">
                   <div className="comment-bubble-header">
@@ -272,7 +270,7 @@ const CommentSection = ({ postId, isOpen, onCommentCountChange }) => {
                               onClick={() => handleDelete(comment._id)}
                               disabled={deletingId === comment._id}
                               className="btn-danger-xs"
-                              aria-label="Yes, confirm delete comment"
+                              aria-label="Confirm delete comment"
                             >
                               {deletingId === comment._id ? '…' : 'Yes'}
                             </button>
@@ -280,7 +278,7 @@ const CommentSection = ({ postId, isOpen, onCommentCountChange }) => {
                               type="button"
                               onClick={() => setConfirmDeleteId(null)}
                               className="btn-outline-xs"
-                              aria-label="No, cancel delete"
+                              aria-label="Cancel delete"
                             >
                               No
                             </button>

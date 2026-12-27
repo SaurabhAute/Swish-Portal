@@ -30,9 +30,7 @@ const ResetPassword = () => {
       !/[a-z]/.test(password) ||
       !/[0-9]/.test(password)
     ) {
-      setError(
-        'Password must be at least 8 characters and include uppercase, lowercase, and a number',
-      );
+      setError('Password must be at least 8 characters and include uppercase, lowercase, and a number');
       return;
     }
     if (password !== confirmPassword) {
@@ -52,9 +50,7 @@ const ResetPassword = () => {
         navigate('/login');
       }, 2500);
     } catch (err) {
-      setError(
-        err.response?.data?.message || 'Failed to reset password. Token may be invalid or expired.',
-      );
+      setError(err.response?.data?.message || 'Failed to reset password. Token may be invalid or expired.');
     } finally {
       setLoading(false);
     }
@@ -66,10 +62,15 @@ const ResetPassword = () => {
       <SwishLogo />
 
       {/* Right Content */}
-      <main id="main-content" className="auth-content">
+      <div className="auth-content">
+        <div className="mobile-logo">
+          <div className="brand-logo">SWISH</div>
+          <p>Connect. Create. Share.</p>
+        </div>
+
         <div className="glass-card">
-          <div className="card-header" aria-live="polite">
-            <h1>Set New Password</h1>
+          <div className="card-header">
+            <h2>Set New Password 🔒</h2>
             <p>Enter your new password below</p>
           </div>
 
@@ -98,7 +99,7 @@ const ResetPassword = () => {
               </button>
             </div>
           ) : (
-            <form aria-describedby={error ? 'form-error' : undefined} onSubmit={handleSubmit}>
+            <form onSubmit={handleSubmit}>
               {!routeToken && (
                 <AuthInput
                   id="token"
@@ -115,9 +116,6 @@ const ResetPassword = () => {
 
               <PasswordInput
                 id="password"
-                required
-                autoComplete="new-password"
-                aria-describedby={error ? 'form-error' : undefined}
                 label="New Password"
                 placeholder="8+ chars, upper, lower & number"
                 value={password}
@@ -129,9 +127,6 @@ const ResetPassword = () => {
 
               <PasswordInput
                 id="confirmPassword"
-                required
-                autoComplete="new-password"
-                aria-describedby={error ? 'form-error' : undefined}
                 label="Confirm New Password"
                 placeholder="Re-enter your new password"
                 value={confirmPassword}
@@ -141,11 +136,7 @@ const ResetPassword = () => {
                 }}
               />
 
-              {error && (
-                <div role="alert" id="form-error" className="error-banner">
-                  {error}
-                </div>
-              )}
+              {error && <div className="error-banner">{error}</div>}
 
               <AuthButton type="submit" isLoading={loading}>
                 Reset Password
@@ -160,7 +151,7 @@ const ResetPassword = () => {
             </Link>
           </div>
         </div>
-      </main>
+      </div>
     </div>
   );
 };

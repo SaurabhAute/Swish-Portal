@@ -7,8 +7,8 @@ const ProtectedRoute = () => {
 
   if (loading) {
     return (
-      <div style={{ display: 'flex', height: '100vh', justifyContent: 'center', alignItems: 'center', background: 'var(--bg-dark)', color: 'var(--ink)' }}>
-        <p role="status">Loading...</p>
+      <div style={{ display: 'flex', height: '100vh', justifyContent: 'center', alignItems: 'center', background: 'var(--bg-dark)', color: 'white' }}>
+        <p>Loading...</p>
       </div>
     );
   }

@@ -1,7 +1,6 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect } from 'react';
 import { authService } from '../services/api';
 
-import { useLocation } from 'react-router-dom';
 import { AuthContext } from './useAuth';
 
 function readCachedUser() {
@@ -33,22 +32,17 @@ export const AuthProvider = ({ children }) => {
   const [isAuthenticated, setIsAuthenticated] = useState(Boolean(initialToken && initialCachedUser));
   const [loading, setLoading] = useState(Boolean(initialToken && !initialCachedUser));
 
-  const publicHome = useLocation().pathname === '/';
   // Verify token and refresh user profile in background on mount
   useEffect(() => {
-    if (publicHome) return;
-    let active = true;
     const initAuth = async () => {
       const token = localStorage.getItem('swish_token');
       if (token) {
         try {
           const data = await authService.getMe();
-          if (!active || token !== localStorage.getItem('swish_token')) return;
           setUser(data.user);
           writeCachedUser(data.user);
           setIsAuthenticated(true);
         } catch (error) {
-          if (!active || token !== localStorage.getItem('swish_token')) return;
           console.error("Token verification failed:", error);
           localStorage.removeItem('swish_token');
           writeCachedUser(null);
@@ -60,8 +54,7 @@ export const AuthProvider = ({ children }) => {
     };
 
     initAuth();
-    return () => { active = false; };
-  }, [publicHome]);
+  }, []);
 
   const completeAuth = (data) => {
     if (data?.token) {
@@ -71,7 +64,6 @@ export const AuthProvider = ({ children }) => {
       writeCachedUser(data.user);
       setUser(data.user);
     }
-    setLoading(false);
     setIsAuthenticated(Boolean(data?.token));
   };
 
@@ -116,10 +108,10 @@ export const AuthProvider = ({ children }) => {
     setIsAuthenticated(false);
   };
 
-  const updateUser = useCallback((updatedUser) => {
+  const updateUser = (updatedUser) => {
     setUser(updatedUser);
     writeCachedUser(updatedUser);
-  }, []);
+  };
 
   const refreshUser = async () => {
     try {

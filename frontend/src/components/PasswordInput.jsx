@@ -10,8 +10,6 @@ const PasswordInput = ({ label, id, placeholder, value, onChange, error, ...prop
       <div className="auth-input-wrapper">
         <input
           id={id}
-          aria-invalid={!!error}
-          aria-describedby={error ? id + '-error' : undefined}
           type={showPassword ? 'text' : 'password'}
           className="auth-input"
           placeholder={placeholder}
@@ -29,7 +27,7 @@ const PasswordInput = ({ label, id, placeholder, value, onChange, error, ...prop
           {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
         </button>
       </div>
-      {error && <div role="alert" id={id + "-error"} className="auth-error">{error}</div>}
+      {error && <div className="auth-error">{error}</div>}
     </div>
   );
 };

@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useLayoutEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useNavigate, Link, useParams } from 'react-router-dom';
 import { useAuth } from '../context/useAuth';
 import {
@@ -12,35 +12,7 @@ import {
 import PostCard from '../components/PostCard';
 import Navbar from '../components/Navbar';
 
-function Modal({ title, onDismiss, children }) {
-  const ref = useRef(null);
-  useLayoutEffect(() => {
-    const dialog = ref.current;
-    dialog.showModal();
-    return () => dialog.close();
-  }, []);
-  return (
-    <dialog
-      ref={ref}
-      aria-label={title}
-      onCancel={(e) => {
-        e.preventDefault();
-        onDismiss();
-      }}
-      onClick={(e) => {
-        if (e.target === ref.current) onDismiss();
-      }}
-    >
-      {children}
-    </dialog>
-  );
-}
-
-export default function Profile() {
-  const { id } = useParams();
-  return <ProfilePage key={id || 'self'} />;
-}
-const ProfilePage = () => {
+const Profile = () => {
   const { user, updateUser, logout } = useAuth();
   const navigate = useNavigate();
   const { id } = useParams();
@@ -53,15 +25,12 @@ const ProfilePage = () => {
   // State for viewing another user
   const [otherUser, setOtherUser] = useState(null);
   const [otherUserPosts, setOtherUserPosts] = useState([]);
-  const [loadingOther, setLoadingOther] = useState(true);
+  const [loadingOther, setLoadingOther] = useState(false);
   const [otherError, setOtherError] = useState('');
 
   // State for own posts
   const [myPosts, setMyPosts] = useState([]);
-  const [loadingMyPosts, setLoadingMyPosts] = useState(true);
-  const [postError, setPostError] = useState('');
-  const [accountError, setAccountError] = useState('');
-  const [notice, setNotice] = useState('');
+  const [loadingMyPosts, setLoadingMyPosts] = useState(false);
 
   // Tab state for own profile
   const [activeTab, setActiveTab] = useState('profile'); // 'profile' | 'posts' | 'security' | 'danger'
@@ -146,17 +115,14 @@ const ProfilePage = () => {
     };
 
     fetchOtherProfile();
-    return () => {
-      isMounted = false;
-    };
+    return () => { isMounted = false; };
   }, [id, isOtherUser]);
 
   // Refresh own profile counts on mount
   useEffect(() => {
     if (isOtherUser) return;
     let isMounted = true;
-    userService
-      .getProfile()
+    userService.getProfile()
       .then((data) => {
         if (isMounted && data.user) {
           setOwnFollowersCount(data.user.followersCount || 0);
@@ -165,12 +131,9 @@ const ProfilePage = () => {
         }
       })
       .catch((err) => {
-        if (isMounted)
-          setAccountError(err.response?.data?.message || 'Could not refresh your profile.');
+        console.error('Failed to refresh own counts:', err);
       });
-    return () => {
-      isMounted = false;
-    };
+    return () => { isMounted = false; };
   }, [isOtherUser, updateUser]);
 
   const handleToggleFollow = async () => {
@@ -182,9 +145,7 @@ const ProfilePage = () => {
     const prevCount = otherFollowersCount;
 
     const nextFollowing = !otherIsFollowing;
-    const nextCount = nextFollowing
-      ? otherFollowersCount + 1
-      : Math.max(0, otherFollowersCount - 1);
+    const nextCount = nextFollowing ? otherFollowersCount + 1 : Math.max(0, otherFollowersCount - 1);
 
     setOtherIsFollowing(nextFollowing);
     setOtherFollowersCount(nextCount);
@@ -211,10 +172,9 @@ const ProfilePage = () => {
   };
 
   const openFollowModal = async (type, targetUserId, displayName) => {
-    const title =
-      type === 'followers'
-        ? `${displayName === 'My' ? 'My' : displayName ? displayName + '’s' : ''} Followers`
-        : `${displayName === 'My' ? 'My' : displayName ? displayName + '’s' : ''} Following`;
+    const title = type === 'followers'
+      ? `${displayName ? displayName + '’s' : ''} Followers`
+      : `${displayName ? displayName + '’s' : ''} Following`;
 
     setFollowModal({
       isOpen: true,
@@ -226,8 +186,9 @@ const ProfilePage = () => {
     });
 
     try {
-      const res =
-        type === 'followers' ? await getFollowers(targetUserId) : await getFollowing(targetUserId);
+      const res = type === 'followers'
+        ? await getFollowers(targetUserId)
+        : await getFollowing(targetUserId);
 
       setFollowModal((prev) => ({
         ...prev,
@@ -254,20 +215,29 @@ const ProfilePage = () => {
     });
   };
 
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape' && followModal.isOpen) {
+        closeFollowModal();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [followModal.isOpen]);
+
   // Load own posts when 'posts' tab is selected
   useEffect(() => {
     if (isOtherUser || activeTab !== 'posts' || !currentUserId) return;
 
     let isMounted = true;
-    postService
-      .getUserPosts(currentUserId)
+    postService.getUserPosts(currentUserId)
       .then((data) => {
         if (isMounted) {
           setMyPosts(data.posts || []);
         }
       })
       .catch((err) => {
-        if (isMounted) setPostError(err.response?.data?.message || 'Could not load posts.');
+        console.error('Failed to load my posts:', err);
       })
       .finally(() => {
         if (isMounted) {
@@ -275,15 +245,12 @@ const ProfilePage = () => {
         }
       });
 
-    return () => {
-      isMounted = false;
-    };
+    return () => { isMounted = false; };
   }, [activeTab, isOtherUser, currentUserId]);
 
   // Handle post deletion
   const handleDeletePost = async (postId) => {
     await postService.deletePost(postId);
-    setNotice('Post deleted.');
     setMyPosts((prev) => prev.filter((p) => p._id !== postId));
   };
 
@@ -378,7 +345,7 @@ const ProfilePage = () => {
       logout();
       navigate('/login');
     } catch (err) {
-      setAccountError(err.response?.data?.message || 'Failed to delete account');
+      alert(err.response?.data?.message || 'Failed to delete account');
       setDeleteLoading(false);
       setShowDeleteModal(false);
     }
@@ -394,14 +361,13 @@ const ProfilePage = () => {
     if (/[0-9]/.test(pwd)) score += 1;
     if (/[^A-Za-z0-9]/.test(pwd)) score += 1;
 
-    if (score <= 2) return { score: 1, text: 'Weak', color: 'var(--accent)' };
-    if (score <= 4) return { score: 2, text: 'Medium', color: 'var(--ink)' };
-    return { score: 3, text: 'Strong', color: 'var(--green)' };
+    if (score <= 2) return { score: 1, text: 'Weak', color: '#f87171' };
+    if (score <= 4) return { score: 2, text: 'Medium', color: '#fbbf24' };
+    return { score: 3, text: 'Strong', color: '#34d399' };
   };
 
   const strength = getPasswordStrength(passwordData.newPassword);
-  const userInitial =
-    user?.profile?.firstName?.charAt(0) || user?.email?.charAt(0)?.toUpperCase() || '?';
+  const userInitial = user?.profile?.firstName?.charAt(0) || user?.email?.charAt(0)?.toUpperCase() || '?';
 
   // Format joined date helper
   const formatJoined = (dateStr) => {
@@ -418,29 +384,15 @@ const ProfilePage = () => {
         <main id="main-content" className="profile-main-container">
           {loadingOther ? (
             <div className="feed-loading" role="status">
-              <svg
-                className="spinner"
-                width="32"
-                height="32"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="var(--green)"
-                strokeWidth="2.5"
-                aria-hidden="true"
-              >
+              <svg className="spinner" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="var(--accent-purple)" strokeWidth="2.5" aria-hidden="true">
                 <circle cx="12" cy="12" r="10" strokeDasharray="31.4 31.4" strokeLinecap="round" />
               </svg>
               <p>Loading profile…</p>
             </div>
           ) : otherError ? (
             <div className="feed-error" role="alert">
-              <p>{otherError}</p>
-              <button onClick={() => window.location.reload()}>Retry</button>
-              <Link
-                to="/dashboard"
-                className="btn-outline"
-                style={{ marginTop: '0.75rem', display: 'inline-block' }}
-              >
+              <p>⚠️ {otherError}</p>
+              <Link to="/dashboard" className="btn-outline" style={{ marginTop: '0.75rem', display: 'inline-block' }}>
                 Back to Feed
               </Link>
             </div>
@@ -462,26 +414,25 @@ const ProfilePage = () => {
 
                   <div className="hero-user-details">
                     <div className="hero-name-row">
-                      <h1>{otherUser?.name || 'User'}</h1>
+                      <h2>
+                        {otherUser?.name || 'User'}
+                      </h2>
                       <span className={`role-badge role-badge-${otherUser?.role || 'user'}`}>
                         {otherUser?.role?.toUpperCase()}
                       </span>
                       <button
                         type="button"
                         onClick={handleToggleFollow}
-                        aria-pressed={otherIsFollowing}
                         disabled={followLoading}
                         className={`btn-follow ${otherIsFollowing ? 'btn-following' : 'btn-follow-cta'}`}
-                        aria-label={
-                          otherIsFollowing ? 'Following · Unfollow this user' : 'Follow this user'
-                        }
+                        aria-label={otherIsFollowing ? 'Unfollow this user' : 'Follow this user'}
                       >
-                        {followLoading ? '…' : otherIsFollowing ? 'Following' : 'Follow'}
+                        {followLoading ? '…' : otherIsFollowing ? 'Following' : '+ Follow'}
                       </button>
                     </div>
                     {followError && (
                       <div className="follow-error-banner" role="alert">
-                        <span>{followError}</span>
+                        <span>⚠️ {followError}</span>
                       </div>
                     )}
                     {otherUser?.bio && <p className="hero-bio">“{otherUser.bio}”</p>}
@@ -491,18 +442,20 @@ const ProfilePage = () => {
                         type="button"
                         className="meta-tag meta-tag-clickable"
                         onClick={() => openFollowModal('followers', id, otherUser?.name || 'User')}
+                        aria-label={`View ${otherFollowersCount} followers`}
                       >
-                        {otherFollowersCount} {otherFollowersCount === 1 ? 'Follower' : 'Followers'}
+                        👥 {otherFollowersCount} {otherFollowersCount === 1 ? 'Follower' : 'Followers'}
                       </button>
                       <button
                         type="button"
                         className="meta-tag meta-tag-clickable"
                         onClick={() => openFollowModal('following', id, otherUser?.name || 'User')}
+                        aria-label={`View ${otherFollowingCount} following`}
                       >
-                        {otherFollowingCount} Following
+                        🔗 {otherFollowingCount} Following
                       </button>
                       <span className="meta-tag">
-                        {otherUserPosts.length} {otherUserPosts.length === 1 ? 'post' : 'posts'}
+                        📸 {otherUserPosts.length} {otherUserPosts.length === 1 ? 'post' : 'posts'}
                       </span>
                     </div>
                   </div>
@@ -511,21 +464,14 @@ const ProfilePage = () => {
 
               {/* Other User's Posts Section */}
               <section aria-label="User posts" style={{ marginTop: '1.5rem' }}>
-                <h2
-                  style={{
-                    fontSize: '1.2rem',
-                    fontWeight: 700,
-                    marginBottom: '1rem',
-                    color: 'var(--text-primary)',
-                  }}
-                >
+                <h3 style={{ fontSize: '1.2rem', fontWeight: 700, marginBottom: '1rem', color: 'var(--text-primary)' }}>
                   Posts by {otherUser?.name || 'this user'}
-                </h2>
+                </h3>
 
                 {otherUserPosts.length === 0 ? (
                   <div className="feed-empty">
                     <div className="feed-empty-icon">📷</div>
-                    <h2>No posts yet</h2>
+                    <h3>No posts yet</h3>
                     <p>This user hasn't shared any posts yet.</p>
                   </div>
                 ) : (
@@ -556,11 +502,11 @@ const ProfilePage = () => {
 
               <div className="hero-user-details">
                 <div className="hero-name-row">
-                  <h1>
+                  <h2>
                     {formData.firstName || formData.lastName
                       ? `${formData.firstName} ${formData.lastName}`
                       : user?.email?.split('@')[0]}
-                  </h1>
+                  </h2>
                   <span className={`role-badge role-badge-${user?.role || 'user'}`}>
                     {user?.role?.toUpperCase()}
                   </span>
@@ -573,57 +519,55 @@ const ProfilePage = () => {
                     type="button"
                     className="meta-tag meta-tag-clickable"
                     onClick={() => openFollowModal('followers', currentUserId, 'My')}
+                    aria-label={`View my ${ownFollowersCount} followers`}
                   >
-                    {ownFollowersCount} {ownFollowersCount === 1 ? 'Follower' : 'Followers'}
+                    👥 {ownFollowersCount} {ownFollowersCount === 1 ? 'Follower' : 'Followers'}
                   </button>
                   <button
                     type="button"
                     className="meta-tag meta-tag-clickable"
                     onClick={() => openFollowModal('following', currentUserId, 'My')}
+                    aria-label={`View my ${ownFollowingCount} following`}
                   >
-                    {ownFollowingCount} Following
+                    🔗 {ownFollowingCount} Following
                   </button>
-                  {formData.phone && <span className="meta-tag">{formData.phone}</span>}
-                  <span className="meta-tag">Joined {formatJoined(user?.createdAt)}</span>
+                  {formData.phone && (
+                    <span className="meta-tag">
+                      📞 {formData.phone}
+                    </span>
+                  )}
+                  <span className="meta-tag">
+                    📅 Joined {formatJoined(user?.createdAt)}
+                  </span>
                 </div>
               </div>
             </div>
 
             {/* Navigation Tabs */}
-            <p role="status">{notice}</p>
-            {accountError && (
-              <div role="alert">
-                {accountError} <button onClick={() => window.location.reload()}>Retry</button>
-              </div>
-            )}
             <div className="profile-tabs">
               <button
                 className={`tab-btn ${activeTab === 'profile' ? 'tab-btn-active' : ''}`}
-                aria-pressed={activeTab === 'profile'}
                 onClick={() => setActiveTab('profile')}
               >
-                Edit Profile
+                👤 Edit Profile
               </button>
               <button
                 className={`tab-btn ${activeTab === 'posts' ? 'tab-btn-active' : ''}`}
-                aria-pressed={activeTab === 'posts'}
                 onClick={() => setActiveTab('posts')}
               >
-                My Posts
+                📸 My Posts
               </button>
               <button
                 className={`tab-btn ${activeTab === 'security' ? 'tab-btn-active' : ''}`}
-                aria-pressed={activeTab === 'security'}
                 onClick={() => setActiveTab('security')}
               >
-                Security & Password
+                🔒 Security & Password
               </button>
               <button
                 className={`tab-btn ${activeTab === 'danger' ? 'tab-btn-active' : ''}`}
-                aria-pressed={activeTab === 'danger'}
                 onClick={() => setActiveTab('danger')}
               >
-                Account Settings
+                ⚠️ Account Settings
               </button>
             </div>
           </div>
@@ -632,16 +576,13 @@ const ProfilePage = () => {
           {activeTab === 'profile' && (
             <div className="tab-pane-card">
               <div className="pane-header">
-                <h2>Edit Personal Information</h2>
+                <h3>Edit Personal Information</h3>
                 <p>Update your photo, bio, and personal details</p>
               </div>
 
               {profileMsg.text && (
-                <div
-                  role="status"
-                  className={`notification-banner ${profileMsg.type === 'success' ? 'notif-success' : 'notif-error'}`}
-                >
-                  {profileMsg.type === 'success' ? '✓ ' : ''}
+                <div className={`notification-banner ${profileMsg.type === 'success' ? 'notif-success' : 'notif-error'}`}>
+                  {profileMsg.type === 'success' ? '✓ ' : '⚠️ '}
                   {profileMsg.text}
                 </div>
               )}
@@ -649,9 +590,7 @@ const ProfilePage = () => {
               <form onSubmit={handleProfileSubmit}>
                 {/* Photo Upload Section */}
                 <div className="avatar-edit-section">
-                  <label htmlFor="profile-0" className="section-label">
-                    Profile Photo
-                  </label>
+                  <label className="section-label">Profile Photo</label>
                   <div className="avatar-uploader-row">
                     <div className="avatar-preview-box">
                       {formData.avatar ? (
@@ -663,7 +602,6 @@ const ProfilePage = () => {
 
                     <div className="avatar-actions">
                       <input
-                        id="profile-0"
                         type="file"
                         ref={fileInputRef}
                         onChange={handleAvatarFile}
@@ -693,11 +631,8 @@ const ProfilePage = () => {
                   </div>
 
                   <div className="url-avatar-input" style={{ marginTop: '1rem' }}>
-                    <label htmlFor="profile-1" className="field-sublabel">
-                      Or enter photo URL
-                    </label>
+                    <label className="field-sublabel">Or enter photo URL</label>
                     <input
-                      id="profile-1"
                       type="url"
                       name="avatar"
                       placeholder="https://example.com/my-photo.jpg"
@@ -711,9 +646,8 @@ const ProfilePage = () => {
                 {/* Basic Info Fields */}
                 <div className="form-grid-2">
                   <div className="input-field-group">
-                    <label htmlFor="profile-2">First Name</label>
+                    <label>First Name</label>
                     <input
-                      id="profile-2"
                       type="text"
                       name="firstName"
                       placeholder="e.g. John"
@@ -723,9 +657,8 @@ const ProfilePage = () => {
                     />
                   </div>
                   <div className="input-field-group">
-                    <label htmlFor="profile-3">Last Name</label>
+                    <label>Last Name</label>
                     <input
-                      id="profile-3"
                       type="text"
                       name="lastName"
                       placeholder="e.g. Doe"
@@ -737,9 +670,8 @@ const ProfilePage = () => {
                 </div>
 
                 <div className="input-field-group">
-                  <label htmlFor="profile-4">Phone Number</label>
+                  <label>Phone Number</label>
                   <input
-                    id="profile-4"
                     type="tel"
                     name="phone"
                     placeholder="+1 (555) 000-0000"
@@ -752,11 +684,10 @@ const ProfilePage = () => {
                 {/* Bio Field */}
                 <div className="input-field-group">
                   <div className="field-label-row">
-                    <label htmlFor="profile-5">Bio</label>
+                    <label>Bio</label>
                     <span className="char-count">{formData.bio.length}/500</span>
                   </div>
                   <textarea
-                    id="profile-5"
                     name="bio"
                     rows="4"
                     maxLength="500"
@@ -785,51 +716,23 @@ const ProfilePage = () => {
           {activeTab === 'posts' && (
             <div className="tab-pane-card">
               <div className="pane-header">
-                <h2>My Posts</h2>
+                <h3>My Posts</h3>
                 <p>Manage the posts you've shared with the community</p>
               </div>
 
-              {postError ? (
-                <div role="alert">
-                  {postError} <button onClick={() => window.location.reload()}>Retry</button>
-                </div>
-              ) : loadingMyPosts ? (
+              {loadingMyPosts ? (
                 <div className="feed-loading" role="status">
-                  <svg
-                    className="spinner"
-                    width="32"
-                    height="32"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="var(--green)"
-                    strokeWidth="2.5"
-                    aria-hidden="true"
-                  >
-                    <circle
-                      cx="12"
-                      cy="12"
-                      r="10"
-                      strokeDasharray="31.4 31.4"
-                      strokeLinecap="round"
-                    />
+                  <svg className="spinner" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="var(--accent-purple)" strokeWidth="2.5" aria-hidden="true">
+                    <circle cx="12" cy="12" r="10" strokeDasharray="31.4 31.4" strokeLinecap="round" />
                   </svg>
                   <p>Loading your posts…</p>
                 </div>
               ) : myPosts.length === 0 ? (
                 <div className="feed-empty">
                   <div className="feed-empty-icon">📷</div>
-                  <h2>No posts shared yet</h2>
+                  <h3>No posts shared yet</h3>
                   <p>Create your first post to share with the campus community!</p>
-                  <Link
-                    to="/create"
-                    className="btn-primary"
-                    style={{
-                      textDecoration: 'none',
-                      marginTop: '1rem',
-                      display: 'inline-flex',
-                      padding: '0.65rem 1.5rem',
-                    }}
-                  >
+                  <Link to="/create" className="btn-primary" style={{ textDecoration: 'none', marginTop: '1rem', display: 'inline-flex', padding: '0.65rem 1.5rem' }}>
                     Create Post
                   </Link>
                 </div>
@@ -847,45 +750,33 @@ const ProfilePage = () => {
           {activeTab === 'security' && (
             <div className="tab-pane-card">
               <div className="pane-header">
-                <h2>Change Password</h2>
+                <h3>Change Password</h3>
                 <p>Ensure your account is using a secure password</p>
               </div>
 
               {passwordMsg.text && (
-                <div
-                  role={passwordMsg.type === 'error' ? 'alert' : 'status'}
-                  id="password-message"
-                  className={`notification-banner ${passwordMsg.type === 'success' ? 'notif-success' : 'notif-error'}`}
-                >
-                  {passwordMsg.type === 'success' ? '✓ ' : ''}
+                <div className={`notification-banner ${passwordMsg.type === 'success' ? 'notif-success' : 'notif-error'}`}>
+                  {passwordMsg.type === 'success' ? '✓ ' : '⚠️ '}
                   {passwordMsg.text}
                 </div>
               )}
 
               <form onSubmit={handlePasswordSubmit}>
                 <div className="input-field-group">
-                  <label htmlFor="profile-6">Current Password</label>
+                  <label>Current Password</label>
                   <div className="password-input-box">
                     <input
-                      id="profile-6"
-                      required
-                      autoComplete="current-password"
-                      aria-describedby={passwordMsg.text ? 'password-message' : undefined}
                       type={showCurrentPassword ? 'text' : 'password'}
                       placeholder="Enter current password"
                       value={passwordData.currentPassword}
-                      onChange={(e) =>
-                        setPasswordData({ ...passwordData, currentPassword: e.target.value })
-                      }
+                      onChange={(e) => setPasswordData({ ...passwordData, currentPassword: e.target.value })}
                       className="styled-text-input"
                     />
                     <button
                       type="button"
                       onClick={() => setShowCurrentPassword(!showCurrentPassword)}
                       className="btn-eye"
-                      aria-label={
-                        showCurrentPassword ? 'Hide current password' : 'Show current password'
-                      }
+                      aria-label={showCurrentPassword ? 'Hide current password' : 'Show current password'}
                     >
                       {showCurrentPassword ? '👁️' : '👁️‍🗨️'}
                     </button>
@@ -893,19 +784,13 @@ const ProfilePage = () => {
                 </div>
 
                 <div className="input-field-group">
-                  <label htmlFor="profile-7">New Password</label>
+                  <label>New Password</label>
                   <div className="password-input-box">
                     <input
-                      id="profile-7"
-                      required
-                      autoComplete="new-password"
-                      aria-describedby={passwordMsg.text ? 'password-message' : undefined}
                       type={showNewPassword ? 'text' : 'password'}
                       placeholder="Minimum 6 characters"
                       value={passwordData.newPassword}
-                      onChange={(e) =>
-                        setPasswordData({ ...passwordData, newPassword: e.target.value })
-                      }
+                      onChange={(e) => setPasswordData({ ...passwordData, newPassword: e.target.value })}
                       className="styled-text-input"
                     />
                     <button
@@ -937,28 +822,20 @@ const ProfilePage = () => {
                 </div>
 
                 <div className="input-field-group">
-                  <label htmlFor="profile-8">Confirm New Password</label>
+                  <label>Confirm New Password</label>
                   <div className="password-input-box">
                     <input
-                      id="profile-8"
-                      required
-                      autoComplete="new-password"
-                      aria-describedby={passwordMsg.text ? 'password-message' : undefined}
                       type={showConfirmPassword ? 'text' : 'password'}
                       placeholder="Re-enter new password"
                       value={passwordData.confirmPassword}
-                      onChange={(e) =>
-                        setPasswordData({ ...passwordData, confirmPassword: e.target.value })
-                      }
+                      onChange={(e) => setPasswordData({ ...passwordData, confirmPassword: e.target.value })}
                       className="styled-text-input"
                     />
                     <button
                       type="button"
                       onClick={() => setShowConfirmPassword(!showConfirmPassword)}
                       className="btn-eye"
-                      aria-label={
-                        showConfirmPassword ? 'Hide confirm password' : 'Show confirm password'
-                      }
+                      aria-label={showConfirmPassword ? 'Hide confirm password' : 'Show confirm password'}
                     >
                       {showConfirmPassword ? '👁️' : '👁️‍🗨️'}
                     </button>
@@ -983,7 +860,7 @@ const ProfilePage = () => {
           {activeTab === 'danger' && (
             <div className="tab-pane-card">
               <div className="pane-header">
-                <h2>Account Management</h2>
+                <h3>Account Management</h3>
                 <p>Account identity and critical actions</p>
               </div>
 
@@ -1009,10 +886,9 @@ const ProfilePage = () => {
               {/* Danger Zone */}
               <div className="danger-zone-card">
                 <div className="danger-zone-info">
-                  <h3>Delete Account</h3>
+                  <h4>Delete Account</h4>
                   <p>
-                    Permanently delete your profile and all associated data. This action cannot be
-                    reversed.
+                    Permanently delete your profile and all associated data. This action cannot be reversed.
                   </p>
                 </div>
                 <button
@@ -1030,12 +906,12 @@ const ProfilePage = () => {
 
       {/* Account Deletion Confirmation Modal */}
       {showDeleteModal && (
-        <Modal title="Delete account" onDismiss={() => !deleteLoading && setShowDeleteModal(false)}>
+        <div className="modal-backdrop">
           <div className="modal-dialog">
-            <h2>Are you absolutely sure?</h2>
+            <h3>Are you absolutely sure?</h3>
             <p>
-              This will permanently delete the account <strong>{user?.email}</strong> and all
-              profile data. You will not be able to recover this account.
+              This will permanently delete the account <strong>{user?.email}</strong> and all profile data.
+              You will not be able to recover this account.
             </p>
             <div className="modal-actions">
               <button
@@ -1056,15 +932,21 @@ const ProfilePage = () => {
               </button>
             </div>
           </div>
-        </Modal>
+        </div>
       )}
 
       {/* ── Follow List Modal (Person 3 - FR-07) ── */}
       {followModal.isOpen && (
-        <Modal title={followModal.title} onDismiss={closeFollowModal}>
+        <div
+          className="modal-backdrop"
+          onClick={closeFollowModal}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="follow-modal-title"
+        >
           <div className="modal-dialog follow-modal-dialog" onClick={(e) => e.stopPropagation()}>
             <div className="follow-modal-header">
-              <h2 id="follow-modal-title">{followModal.title}</h2>
+              <h3 id="follow-modal-title">{followModal.title}</h3>
               <button
                 type="button"
                 onClick={closeFollowModal}
@@ -1078,29 +960,14 @@ const ProfilePage = () => {
             <div className="follow-modal-body">
               {followModal.loading ? (
                 <div className="follow-modal-loading" role="status">
-                  <svg
-                    className="spinner"
-                    width="24"
-                    height="24"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="var(--green)"
-                    strokeWidth="2.5"
-                    aria-hidden="true"
-                  >
-                    <circle
-                      cx="12"
-                      cy="12"
-                      r="10"
-                      strokeDasharray="31.4 31.4"
-                      strokeLinecap="round"
-                    />
+                  <svg className="spinner" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="var(--accent-purple)" strokeWidth="2.5" aria-hidden="true">
+                    <circle cx="12" cy="12" r="10" strokeDasharray="31.4 31.4" strokeLinecap="round" />
                   </svg>
                   <span>Loading…</span>
                 </div>
               ) : followModal.error ? (
                 <div className="follow-modal-error" role="alert">
-                  <p>{followModal.error}</p>
+                  <p>⚠️ {followModal.error}</p>
                 </div>
               ) : followModal.users.length === 0 ? (
                 <div className="follow-modal-empty">
@@ -1109,13 +976,12 @@ const ProfilePage = () => {
               ) : (
                 <div className="follow-users-list">
                   {followModal.users.map((item) => {
-                    const initials =
-                      item.name
-                        .split(' ')
-                        .map((w) => w.charAt(0))
-                        .join('')
-                        .toUpperCase()
-                        .slice(0, 2) || '?';
+                    const initials = item.name
+                      .split(' ')
+                      .map((w) => w.charAt(0))
+                      .join('')
+                      .toUpperCase()
+                      .slice(0, 2) || '?';
 
                     return (
                       <Link
@@ -1123,13 +989,10 @@ const ProfilePage = () => {
                         to={`/profile/${item.id}`}
                         onClick={closeFollowModal}
                         className="follow-user-item"
+                        aria-label={`View ${item.name}'s profile`}
                       >
-                        {item.avatar || item.profilePhotoUrl ? (
-                          <img
-                            src={item.avatar || item.profilePhotoUrl}
-                            alt=""
-                            className="follow-avatar-img"
-                          />
+                        {item.profilePhotoUrl ? (
+                          <img src={item.profilePhotoUrl} alt="" className="follow-avatar-img" />
                         ) : (
                           <div className="follow-avatar-fallback">{initials}</div>
                         )}
@@ -1146,8 +1009,10 @@ const ProfilePage = () => {
               )}
             </div>
           </div>
-        </Modal>
+        </div>
       )}
     </div>
   );
 };
+
+export default Profile;

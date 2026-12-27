@@ -1,6 +1,12 @@
+
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { exploreService, postService, followUser, unfollowUser } from '../services/api';
+import {
+  exploreService,
+  postService,
+  followUser,
+  unfollowUser,
+} from '../services/api';
 import PostCard from '../components/PostCard';
 import Navbar from '../components/Navbar';
 
@@ -13,7 +19,6 @@ const Explore = () => {
   const [usersLoading, setUsersLoading] = useState(true);
 
   const [postsError, setPostsError] = useState('');
-  const [notice, setNotice] = useState('');
   const [usersError, setUsersError] = useState('');
 
   const [followingId, setFollowingId] = useState(null);
@@ -27,7 +32,9 @@ const Explore = () => {
       const data = await exploreService.getTrendingPosts({ limit: 20 });
       setPosts(data.posts || []);
     } catch (error) {
-      setPostsError(error.response?.data?.message || 'Failed to load trending posts');
+      setPostsError(
+        error.response?.data?.message || 'Failed to load trending posts'
+      );
     } finally {
       setPostsLoading(false);
     }
@@ -46,7 +53,9 @@ const Explore = () => {
 
       setUsers(data.users || []);
     } catch (error) {
-      setUsersError(error.response?.data?.message || 'Failed to load suggested users');
+      setUsersError(
+        error.response?.data?.message || 'Failed to load suggested users'
+      );
     } finally {
       setUsersLoading(false);
     }
@@ -55,15 +64,16 @@ const Explore = () => {
   useEffect(() => {
     let active = true;
 
-    exploreService
-      .getTrendingPosts({ limit: 20 })
+    exploreService.getTrendingPosts({ limit: 20 })
       .then((data) => {
         if (!active) return;
         setPosts(data.posts || []);
       })
       .catch((error) => {
         if (!active) return;
-        setPostsError(error.response?.data?.message || 'Failed to load trending posts');
+        setPostsError(
+          error.response?.data?.message || 'Failed to load trending posts'
+        );
       })
       .finally(() => {
         if (active) setPostsLoading(false);
@@ -95,22 +105,24 @@ const Explore = () => {
         await followUser(targetUser.id);
       }
 
-      setNotice(
-        targetUser.isFollowing ? 'Unfollowed ' + targetUser.name : 'Following ' + targetUser.name,
-      );
       setUsers((previousUsers) =>
         previousUsers.map((item) =>
           item.id === targetUser.id
             ? {
                 ...item,
                 isFollowing: !item.isFollowing,
-                followersCount: Math.max(0, item.followersCount + (item.isFollowing ? -1 : 1)),
+                followersCount: Math.max(
+                  0,
+                  item.followersCount + (item.isFollowing ? -1 : 1)
+                ),
               }
-            : item,
-        ),
+            : item
+        )
       );
     } catch (error) {
-      setUsersError(error.response?.data?.message || 'Unable to update follow status');
+      setUsersError(
+        error.response?.data?.message || 'Unable to update follow status'
+      );
     } finally {
       setFollowingId(null);
     }
@@ -120,8 +132,9 @@ const Explore = () => {
   const handleDelete = async (postId) => {
     await postService.deletePost(postId);
 
-    setNotice('Post deleted.');
-    setPosts((previousPosts) => previousPosts.filter((post) => post._id !== postId));
+    setPosts((previousPosts) =>
+      previousPosts.filter((post) => post._id !== postId)
+    );
   };
 
   return (
@@ -133,7 +146,6 @@ const Explore = () => {
         <section className="explore-heading">
           <div>
             <h1>Explore</h1>
-            <p role="status">{notice}</p>
             <p>Discover what's happening around your campus.</p>
           </div>
         </section>
@@ -169,7 +181,10 @@ const Explore = () => {
           ) : usersError ? (
             <div className="feed-error" role="alert">
               <p>{usersError}</p>
-              <button onClick={() => loadSuggestedUsers(search)} className="btn-outline">
+              <button
+                onClick={() => loadSuggestedUsers(search)}
+                className="btn-outline"
+              >
                 Try Again
               </button>
             </div>
@@ -194,8 +209,14 @@ const Explore = () => {
                   .slice(0, 2);
 
                 return (
-                  <article className="explore-user-card" key={suggestedUser.id}>
-                    <Link to={`/profile/${suggestedUser.id}`} className="explore-user-profile">
+                  <article
+                    className="explore-user-card"
+                    key={suggestedUser.id}
+                  >
+                    <Link
+                      to={`/profile/${suggestedUser.id}`}
+                      className="explore-user-profile"
+                    >
                       {suggestedUser.avatar ? (
                         <img
                           src={suggestedUser.avatar}
@@ -203,7 +224,9 @@ const Explore = () => {
                           className="explore-user-avatar"
                         />
                       ) : (
-                        <div className="explore-user-avatar-fallback">{initials || '?'}</div>
+                        <div className="explore-user-avatar-fallback">
+                          {initials || '?'}
+                        </div>
                       )}
 
                       <h3>{suggestedUser.name}</h3>
@@ -211,10 +234,16 @@ const Explore = () => {
 
                     <p className="explore-user-followers">
                       {suggestedUser.followersCount}{' '}
-                      {suggestedUser.followersCount === 1 ? 'follower' : 'followers'}
+                      {suggestedUser.followersCount === 1
+                        ? 'follower'
+                        : 'followers'}
                     </p>
 
-                    {suggestedUser.bio && <p className="explore-user-bio">{suggestedUser.bio}</p>}
+                    {suggestedUser.bio && (
+                      <p className="explore-user-bio">
+                        {suggestedUser.bio}
+                      </p>
+                    )}
 
                     <button
                       type="button"
@@ -223,8 +252,7 @@ const Explore = () => {
                           ? 'btn-outline explore-follow-btn'
                           : 'btn-primary explore-follow-btn'
                       }
-                      aria-pressed={suggestedUser.isFollowing}
-                      disabled={Boolean(followingId)}
+                      disabled={followingId === suggestedUser.id}
                       onClick={() => handleFollowToggle(suggestedUser)}
                     >
                       {followingId === suggestedUser.id
@@ -281,7 +309,11 @@ const Explore = () => {
           ) : (
             <div className="feed-posts-list">
               {posts.map((post) => (
-                <PostCard key={post._id} post={post} onDelete={handleDelete} />
+                <PostCard
+                  key={post._id}
+                  post={post}
+                  onDelete={handleDelete}
+                />
               ))}
             </div>
           )}

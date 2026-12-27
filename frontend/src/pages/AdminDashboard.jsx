@@ -1,3 +1,4 @@
+
 import React, { useCallback, useEffect, useState } from 'react';
 import { adminService } from '../services/api';
 import '../styles/moderation.css';
@@ -13,8 +14,8 @@ const AdminDashboard = () => {
   });
 
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
-  const [actionMessage, setActionMessage] = useState('');
+const [error, setError] = useState('');
+const [actionMessage, setActionMessage] = useState('');
 
   const [removedTab, setRemovedTab] = useState(false);
   const [removed, setRemoved] = useState({ posts: [], page: 1 });
@@ -36,11 +37,10 @@ const AdminDashboard = () => {
 
   const [reports, setReports] = useState([]);
   // User management states
-  const [directory, setDirectory] = useState({ page: 1, pages: 1, query: '' });
-  const [users, setUsers] = useState([]);
-  const [userSearch, setUserSearch] = useState('');
-  const [usersLoading, setUsersLoading] = useState(true);
-  const [userActionLoading, setUserActionLoading] = useState('');
+const [users, setUsers] = useState([]);
+const [userSearch, setUserSearch] = useState('');
+const [usersLoading, setUsersLoading] = useState(true);
+const [userActionLoading, setUserActionLoading] = useState('');
 
   const [reason, setReason] = useState('');
   const [filter, setFilter] = useState('pending');
@@ -58,37 +58,44 @@ const AdminDashboard = () => {
       setStats(statsData.stats);
       setReports(reportsData.reports);
     } catch (err) {
-      setError(err.response?.data?.message || 'Unable to load admin dashboard.');
+      setError(
+        err.response?.data?.message ||
+        'Unable to load admin dashboard.'
+      );
     } finally {
       setLoading(false);
     }
   }, [filter, reason]);
 
-  // Load users for admin management
-  const loadUsers = useCallback(async (search = '', page = 1) => {
-    try {
-      setError('');
-      setUsersLoading(true);
+     // Load users for admin management
+const loadUsers = useCallback(async (search = '') => {
+  try {
+    setUsersLoading(true);
 
-      const usersData = await adminService.getUsers({
-        search,
-        page,
-        limit: 12,
-      });
+    const usersData = await adminService.getUsers({
+      search,
+      page: 1,
+      limit: 50,
+    });
 
-      setDirectory({ page: usersData.page, pages: usersData.pages, query: search });
-      setUsers(usersData.users || []);
-    } catch (err) {
-      setError(err.response?.data?.message || 'Unable to load users.');
-    } finally {
-      setUsersLoading(false);
-    }
-  }, []);
+    setUsers(usersData.users || []);
+  } catch (err) {
+    setError(
+      err.response?.data?.message ||
+      'Unable to load users.'
+    );
+  } finally {
+    setUsersLoading(false);
+  }
+}, []);
 
   useEffect(() => {
     let active = true;
 
-    Promise.all([adminService.getStats(), adminService.getReports(filter, reason)])
+    Promise.all([
+      adminService.getStats(),
+      adminService.getReports(filter, reason),
+    ])
       .then(([statsData, reportsData]) => {
         if (!active) return;
         setStats(statsData.stats);
@@ -96,7 +103,10 @@ const AdminDashboard = () => {
       })
       .catch((err) => {
         if (!active) return;
-        setError(err.response?.data?.message || 'Unable to load admin dashboard.');
+        setError(
+          err.response?.data?.message ||
+          'Unable to load admin dashboard.'
+        );
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -111,20 +121,21 @@ const AdminDashboard = () => {
   useEffect(() => {
     let active = true;
 
-    adminService
-      .getUsers({
-        search: '',
-        page: 1,
-        limit: 12,
-      })
+    adminService.getUsers({
+      search: '',
+      page: 1,
+      limit: 50,
+    })
       .then((usersData) => {
         if (!active) return;
-        setDirectory({ page: 1, pages: usersData.pages, query: '' });
         setUsers(usersData.users || []);
       })
       .catch((err) => {
         if (!active) return;
-        setError(err.response?.data?.message || 'Unable to load users.');
+        setError(
+          err.response?.data?.message ||
+          'Unable to load users.'
+        );
       })
       .finally(() => {
         if (active) setUsersLoading(false);
@@ -135,11 +146,9 @@ const AdminDashboard = () => {
     };
   }, []);
 
-  const restore = async (id) => {
+  const restore = async id => {
     setBusy(true);
     try {
-      setError('');
-      setActionMessage('');
       await adminService.restorePost(id);
       setActionMessage('Post restored.');
       await loadDashboard();
@@ -152,371 +161,457 @@ const AdminDashboard = () => {
   };
 
   const handleRemovePost = async (postId) => {
-    const confirmed = window.confirm('Are you sure you want to remove this post?');
+    const confirmed = window.confirm(
+      'Are you sure you want to remove this post?'
+    );
 
     if (!confirmed) return;
 
     try {
-      setActionMessage('');
-      setBusy(true);
-      setError('');
       await adminService.removePost(postId);
 
       setActionMessage('Post removed successfully.');
       await loadDashboard();
     } catch (err) {
-      setError(err.response?.data?.message || 'Unable to remove post.');
-    } finally {
-      setBusy(false);
+      setError(
+        err.response?.data?.message ||
+        'Unable to remove post.'
+      );
     }
   };
 
   const handleReportStatus = async (reportId, status) => {
     try {
-      setActionMessage('');
-      setBusy(true);
-      setError('');
       await adminService.updateReportStatus(reportId, status);
 
       setActionMessage('Report status updated successfully.');
       await loadDashboard();
     } catch (err) {
-      setError(err.response?.data?.message || 'Unable to update report status.');
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  // Disable or reactivate a user account
-  const handleUserStatus = async (userId, isDisabled) => {
-    const action = isDisabled ? 'reactivate' : 'disable';
-
-    const confirmed = window.confirm(`Are you sure you want to ${action} this account?`);
-
-    if (!confirmed) return;
-
-    try {
-      setError('');
-      setActionMessage('');
-      setUserActionLoading(userId);
-
-      await adminService.updateUserStatus(userId, !isDisabled);
-
-      setActionMessage(
-        !isDisabled
-          ? 'User account disabled successfully.'
-          : 'User account reactivated successfully.',
+      setError(
+        err.response?.data?.message ||
+        'Unable to update report status.'
       );
-
-      await loadUsers(directory.query, directory.page);
-
-      // Refresh dashboard statistics
-      const statsData = await adminService.getStats();
-      setStats(statsData.stats);
-    } catch (err) {
-      setError(err.response?.data?.message || 'Unable to update user account.');
-    } finally {
-      setUserActionLoading('');
     }
   };
+
+   // Disable or reactivate a user account
+const handleUserStatus = async (userId, isDisabled) => {
+  const action = isDisabled ? 'reactivate' : 'disable';
+
+  const confirmed = window.confirm(
+    `Are you sure you want to ${action} this account?`
+  );
+
+  if (!confirmed) return;
+
+  try {
+    setUserActionLoading(userId);
+
+    await adminService.updateUserStatus(userId, !isDisabled);
+
+    setActionMessage(
+      !isDisabled
+        ? 'User account disabled successfully.'
+        : 'User account reactivated successfully.'
+    );
+
+    await loadUsers(userSearch);
+
+    // Refresh dashboard statistics
+    const statsData = await adminService.getStats();
+    setStats(statsData.stats);
+  } catch (err) {
+    setError(
+      err.response?.data?.message ||
+      'Unable to update user account.'
+    );
+  } finally {
+    setUserActionLoading('');
+  }
+};
+
+  const cardStyle = {
+    background: '#1e293b',
+    padding: '20px',
+    borderRadius: '12px',
+    color: '#ffffff',
+    flex: '1 1 180px',
+  };
+
+  const buttonStyle = {
+    padding: '9px 14px',
+    border: 'none',
+    borderRadius: '6px',
+    cursor: 'pointer',
+    marginRight: '8px',
+    marginTop: '10px',
+  };
+
+  if (loading) {
+    return (
+      <div className="profile-page-wrapper">
+        <Navbar />
+        <div style={{ padding: '40px', color: 'white' }}>
+          Loading Admin Dashboard...
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="profile-page-wrapper">
       <Navbar />
-      <main id="main-content" className="admin">
-        <h1>Admin Dashboard</h1>
-        <p>Manage users, posts and reported content.</p>
+      <main
+        id="main-content"
+        style={{
+          minHeight: '100vh',
+          background: '#0f172a',
+          color: '#ffffff',
+          padding: '30px',
+          fontFamily: 'Arial, sans-serif',
+        }}
+      >
+      <h1>Admin Dashboard</h1>
+      <p style={{ color: '#94a3b8' }}>
+        Manage users, posts and reported content.
+      </p>
 
-        <div className="admin-feedback">
-          <p role="status">
-            {loading || busy || userActionLoading ? 'Updating dashboard…' : actionMessage}
+      {error && (
+        <p style={{ color: '#f87171' }}>{error}</p>
+      )}
+
+      {actionMessage && (
+        <p style={{ color: '#4ade80' }}>{actionMessage}</p>
+      )}
+
+      <h2 style={{ marginTop: '30px' }}>Overview</h2>
+
+      <div
+        style={{
+          display: 'flex',
+          flexWrap: 'wrap',
+          gap: '16px',
+          marginTop: '15px',
+        }}
+      >
+        <div style={cardStyle}>
+          <h3>Total Users</h3>
+          <h1>{stats.totalUsers}</h1>
+        </div>
+
+        <div style={cardStyle}>
+          <h3>Active Posts</h3>
+          <h1>{stats.totalPosts}</h1>
+        </div>
+
+        <div style={cardStyle}>
+          <h3>Removed Posts</h3>
+          <h1>{stats.removedPosts}</h1>
+        </div>
+
+        <div style={cardStyle}>
+          <h3>Pending Reports</h3>
+          <h1>{stats.pendingReports}</h1>
+        </div>
+
+        <div style={cardStyle}>
+          <h3>Total Reports</h3>
+          <h1>{stats.totalReports}</h1>
+        </div>
+      </div>
+
+      {/* User Management Section */}
+<h2 style={{ marginTop: '40px' }}>User Management</h2>
+
+<div
+  style={{
+    margin: '15px 0',
+    display: 'flex',
+    flexWrap: 'wrap',
+    gap: '8px',
+  }}
+>
+  <input
+    type="text"
+    placeholder="Search by name"
+    value={userSearch}
+    onChange={(e) => setUserSearch(e.target.value)}
+    style={{
+      padding: '10px',
+      borderRadius: '6px',
+      border: '1px solid #cbd5e1',
+      minWidth: '250px',
+    }}
+  />
+
+  <button
+    onClick={() => loadUsers(userSearch)}
+    style={buttonStyle}
+  >
+    Search
+  </button>
+
+  <button
+    onClick={() => {
+      setUserSearch('');
+      loadUsers('');
+    }}
+    style={buttonStyle}
+  >
+    Clear
+  </button>
+</div>
+
+{usersLoading ? (
+  <p>Loading users...</p>
+) : users.length === 0 ? (
+  <p>No users found.</p>
+) : (
+  <div
+    style={{
+      display: 'grid',
+      gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
+      gap: '15px',
+      marginBottom: '30px',
+    }}
+  >
+    {users.map((user) => {
+      const fullName = [
+        user.name,
+      ]
+        .filter(Boolean)
+        .join(' ');
+
+      return (
+        <div
+          key={user.id}
+          style={{
+            background: '#1e293b',
+            color: '#ffffff',
+            padding: '18px',
+            borderRadius: '10px',
+          }}
+        >
+          <h3 style={{ marginTop: 0 }}>
+            {fullName || 'No name'}
+          </h3>
+
+
+
+          <p>Role: {user.role}</p>
+
+          <p>
+            Status:{' '}
+            {user.isDisabled ? 'Disabled' : 'Active'}
           </p>
-          {error && (
-            <div role="alert">
-              {error}{' '}
-              <button
-                onClick={() => {
-                  loadDashboard();
-                  loadUsers(directory.query, directory.page);
-                  if (removedTab) showRemoved(removed.page);
-                }}
-              >
-                Retry loading
-              </button>
-            </div>
-          )}
-        </div>
 
-        <h2>Overview</h2>
-
-        <div className="overview">
-          <div className="stat">
-            <h3>Total Users</h3>
-            <strong>{stats.totalUsers}</strong>
-          </div>
-
-          <div className="stat">
-            <h3>Active Posts</h3>
-            <strong>{stats.totalPosts}</strong>
-          </div>
-
-          <div className="stat">
-            <h3>Removed Posts</h3>
-            <strong>{stats.removedPosts}</strong>
-          </div>
-
-          <div className="stat">
-            <h3>Pending Reports</h3>
-            <strong>{stats.pendingReports}</strong>
-          </div>
-
-          <div className="stat">
-            <h3>Total Reports</h3>
-            <strong>{stats.totalReports}</strong>
-          </div>
-        </div>
-
-        {/* User Management Section */}
-        <h2>User Management</h2>
-
-        <div>
-          <input
-            type="search"
-            aria-label="Search users by name"
-            placeholder="Search by name"
-            value={userSearch}
-            onChange={(e) => setUserSearch(e.target.value)}
-          />
-
-          <button disabled={usersLoading} onClick={() => loadUsers(userSearch)}>
-            Search
-          </button>
-
-          <button disabled={usersLoading}
-            onClick={() => {
-              setUserSearch('');
-              loadUsers('');
-            }}
-          >
-            Clear
-          </button>
-        </div>
-
-        {usersLoading ? (
-          <p role="status">Loading users...</p>
-        ) : users.length === 0 ? (
-          <p>No users found.</p>
-        ) : (
-          <div className="admin-users">
-            {users.map((user) => {
-              const fullName = [user.name].filter(Boolean).join(' ');
-
-              return (
-                <div key={user.id}>
-                  <h3>{fullName || 'No name'}</h3>
-
-                  <p>Role: {user.role}</p>
-
-                  <p>Status: {user.isDisabled ? 'Disabled' : 'Active'}</p>
-
-                  {user.role !== 'admin' && (
-                    <button
-                      onClick={() => handleUserStatus(user.id, user.isDisabled)}
-                      disabled={Boolean(userActionLoading)}
-                    >
-                      {userActionLoading === user.id
-                        ? 'Updating...'
-                        : user.isDisabled
-                          ? 'Reactivate'
-                          : 'Disable Account'}
-                    </button>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        )}
-
-        <div className="actions">
-          {directory.page > 1 && (
+          {user.role !== 'admin' && (
             <button
-              disabled={usersLoading}
-              onClick={() => loadUsers(directory.query, directory.page - 1)}
+              onClick={() =>
+                handleUserStatus(user.id, user.isDisabled)
+              }
+              disabled={userActionLoading === user.id}
+              style={{
+                ...buttonStyle,
+                background: user.isDisabled ? '#16a34a' : '#dc2626',
+                color: '#ffffff',
+                opacity:
+                  userActionLoading === user.id ? 0.6 : 1,
+              }}
             >
-              Previous users
-            </button>
-          )}
-          {directory.page < directory.pages && (
-            <button
-              disabled={usersLoading}
-              onClick={() => loadUsers(directory.query, directory.page + 1)}
-            >
-              Next users
+              {userActionLoading === user.id
+                ? 'Updating...'
+                : user.isDisabled
+                  ? 'Reactivate'
+                  : 'Disable Account'}
             </button>
           )}
         </div>
-        <nav className="moderation" aria-label="Post moderation">
-          <button aria-pressed={!removedTab} disabled={busy} onClick={() => setRemovedTab(false)}>
-            Reports
-          </button>
-          <button aria-pressed={removedTab} disabled={busy} onClick={() => showRemoved()}>
-            Removed posts
-          </button>
-        </nav>
-        {removedTab ? (
-          <section className="moderation">
-            <h2>Removed posts</h2>
-            {!removed.posts.length && <p>No removed posts.</p>}
-            {removed.posts.map((item) => (
-              <article key={item._id}>
-                <img src={item.imageUrl} alt="Removed post" />
-                <p>{item.caption}</p>
-                {item.removedAt && <p>{new Date(item.removedAt).toLocaleString()}</p>}
-                {item.removalReason && <p>{item.removalReason}</p>}
-                <button disabled={busy} onClick={() => restore(item._id)}>
-                  Restore
-                </button>
-              </article>
-            ))}
-            {removed.page > 1 && (
-              <button disabled={busy} onClick={() => showRemoved(removed.page - 1)}>
-                Previous
-              </button>
-            )}
-            {removed.hasMore && (
-              <button disabled={busy} onClick={() => showRemoved(removed.page + 1)}>
-                Next
-              </button>
-            )}
-          </section>
-        ) : (
-          <>
-            <h2>Reported Content</h2>
+      );
+    })}
+  </div>
+)}
 
-            <div>
-              <label>
-                Reason{' '}
-                <select
-                  disabled={busy}
-                  value={reason}
-                  onChange={(event) => {
-                    setLoading(true);
-                    setError('');
-                    setReason(event.target.value);
-                  }}
-                >
-                  <option value="">All reasons</option>
-                  {['spam', 'harassment', 'inappropriate', 'other'].map((value) => (
-                    <option key={value} value={value}>
-                      {value}
-                    </option>
-                  ))}
-                </select>
-              </label>{' '}
-              <label htmlFor="report-filter">Filter reports: </label>
-              <select
-                disabled={busy}
-                id="report-filter"
-                value={filter}
-                onChange={(e) => {
-                  setLoading(true);
-                  setError('');
-                  setFilter(e.target.value);
-                }}
-              >
-                <option value="pending">Pending</option>
-                <option value="reviewed">Reviewed</option>
-                <option value="resolved">Resolved</option>
-                <option value="dismissed">Dismissed</option>
-              </select>
-            </div>
+      <nav className="moderation" aria-label="Post moderation">
+        <button aria-pressed={!removedTab} disabled={busy} onClick={() => setRemovedTab(false)}>Reports</button>
+        <button aria-pressed={removedTab} disabled={busy} onClick={() => showRemoved()}>Removed posts</button>
+      </nav>
+      {removedTab ? (
+        <section className="moderation">
+          <h2>Removed posts</h2>
+          {!removed.posts.length && <p>No removed posts.</p>}
+          {removed.posts.map(item => (
+            <article key={item._id}>
+              <img src={item.imageUrl} alt="Removed post" />
+              <p>{item.caption}</p>
+              {item.removedAt && <p>{new Date(item.removedAt).toLocaleString()}</p>}
+              {item.removalReason && <p>{item.removalReason}</p>}
+              <button disabled={busy} onClick={() => restore(item._id)}>Restore</button>
+            </article>
+          ))}
+          {removed.page > 1 && <button disabled={busy} onClick={() => showRemoved(removed.page - 1)}>Previous</button>}
+          {removed.hasMore && <button disabled={busy} onClick={() => showRemoved(removed.page + 1)}>Next</button>}
+        </section>
+      ) : <>
+      <h2 style={{ marginTop: '40px' }}>
+        Reported Content
+      </h2>
 
-            {loading ? (
-              <p>Loading reports…</p>
-            ) : reports.length === 0 ? (
-              <p>No reports found for this status.</p>
-            ) : (
-              reports.map((report) => {
-                const post = report.postId;
-                const reporter = report.reportedBy;
+      <div style={{ margin: '15px 0' }}>
+        <label>
+          Reason{' '}
+          <select value={reason} onChange={event => setReason(event.target.value)}>
+            <option value="">All reasons</option>
+            {['spam', 'harassment', 'inappropriate', 'other'].map(value =>
+              <option key={value} value={value}>{value}</option>)}
+          </select>
+        </label>{' '}
+        <label htmlFor="report-filter">Filter reports: </label>
 
-                return (
-                  <div className="report-card" key={report._id}>
-                    <h3>Report Details</h3>
+        <select
+          id="report-filter"
+          value={filter}
+          onChange={(e) => {
+            setLoading(true);
+            setError('');
+            setFilter(e.target.value);
+          }}
+          style={{
+            padding: '9px',
+            borderRadius: '6px',
+            marginLeft: '8px',
+          }}
+        >
+          <option value="pending">Pending</option>
+          <option value="reviewed">Reviewed</option>
+          <option value="resolved">Resolved</option>
+          <option value="dismissed">Dismissed</option>
+        </select>
+      </div>
 
-                    <p>
-                      <strong>Reason:</strong> {report.reason}
-                    </p>
+      {reports.length === 0 ? (
+        <p style={{ color: '#94a3b8' }}>
+          No reports found for this status.
+        </p>
+      ) : (
+        reports.map((report) => {
+          const post = report.postId;
+          const reporter = report.reportedBy;
 
-                    <p>
-                      <strong>Description:</strong> {report.details || 'No additional details'}
-                    </p>
+          return (
+            <div
+              key={report._id}
+              style={{
+                background: '#1e293b',
+                padding: '20px',
+                borderRadius: '10px',
+                marginBottom: '15px',
+              }}
+            >
+              <h3>Report Details</h3>
 
-                    <p>
-                      <strong>Reported by:</strong> {reporter?.name || 'Unknown user'}
-                    </p>
+              <p>
+                <strong>Reason:</strong> {report.reason}
+              </p>
 
-                    <p>
-                      <strong>Status:</strong> {report.status}
-                    </p>
+              <p>
+                <strong>Description:</strong>{' '}
+                {report.details || 'No additional details'}
+              </p>
 
-                    {post ? (
-                      <>
-                        <hr />
+              <p>
+                <strong>Reported by:</strong>{' '}
+                {reporter?.name || 'Unknown user'}
+              </p>
 
-                        <h3>Reported Post</h3>
+              <p>
+                <strong>Status:</strong> {report.status}
+              </p>
 
-                        <p>
-                          <strong>Post author:</strong> {post.authorId?.name || 'Unknown user'}
-                        </p>
+              {post ? (
+                <>
+                  <hr style={{ borderColor: '#475569' }} />
 
-                        <p>
-                          <strong>Caption:</strong> {post.caption || 'No caption'}
-                        </p>
+                  <h3>Reported Post</h3>
 
-                        <img src={post.imageUrl} alt="Reported post" />
+                  <p>
+                    <strong>Post author:</strong>{' '}
+                    {post.authorId?.name || 'Unknown user'}
+                  </p>
 
-                        {!post.isRemoved && (
-                          <div>
-                            <button
-                              disabled={busy || loading}
-                              className="btn-danger"
-                              onClick={() => handleRemovePost(post._id)}
-                            >
-                              Remove Post
-                            </button>
-                          </div>
-                        )}
-                      </>
-                    ) : (
-                      <p>The reported post is no longer available.</p>
-                    )}
+                  <p>
+                    <strong>Caption:</strong>{' '}
+                    {post.caption || 'No caption'}
+                  </p>
 
+                  <img
+                    src={post.imageUrl}
+                    alt="Reported post"
+                    style={{
+                      width: '200px',
+                      maxWidth: '100%',
+                      borderRadius: '8px',
+                      marginTop: '10px',
+                    }}
+                  />
+
+                  {!post.isRemoved && (
                     <div>
-                      {report.status !== 'resolved' && (
-                        <button
-                          disabled={busy || loading}
-                          onClick={() => handleReportStatus(report._id, 'resolved')}
-                        >
-                          Mark Resolved
-                        </button>
-                      )}
-
-                      {report.status !== 'dismissed' && (
-                        <button
-                          disabled={busy || loading}
-                          onClick={() => handleReportStatus(report._id, 'dismissed')}
-                        >
-                          Dismiss Report
-                        </button>
-                      )}
+                      <button
+                        style={{
+                          ...buttonStyle,
+                          background: '#dc2626',
+                          color: 'white',
+                        }}
+                        onClick={() => handleRemovePost(post._id)}
+                      >
+                        Remove Post
+                      </button>
                     </div>
-                  </div>
-                );
-              })
-            )}
-          </>
-        )}
+                  )}
+                </>
+              ) : (
+                <p style={{ color: '#f87171' }}>
+                  The reported post is no longer available.
+                </p>
+              )}
+
+              <div>
+                {report.status !== 'resolved' && (
+                  <button
+                    style={{
+                      ...buttonStyle,
+                      background: '#16a34a',
+                      color: 'white',
+                    }}
+                    onClick={() =>
+                      handleReportStatus(report._id, 'resolved')
+                    }
+                  >
+                    Mark Resolved
+                  </button>
+                )}
+
+                {report.status !== 'dismissed' && (
+                  <button
+                    style={{
+                      ...buttonStyle,
+                      background: '#64748b',
+                      color: 'white',
+                    }}
+                    onClick={() =>
+                      handleReportStatus(report._id, 'dismissed')
+                    }
+                  >
+                    Dismiss Report
+                  </button>
+                )}
+              </div>
+            </div>
+          );
+        })
+      )}
+      </>}
       </main>
     </div>
   );
