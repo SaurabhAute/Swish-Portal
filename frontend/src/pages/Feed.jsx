@@ -4,6 +4,8 @@ import { useAuth } from '../context/useAuth';
 import { postService } from '../services/api';
 import PostCard from '../components/PostCard';
 import Navbar from '../components/Navbar';
+import { ArrowUpRight, Camera } from 'lucide-react';
+import '../styles/feed-edition.css';
 
 const Feed = () => {
   const { user } = useAuth();
@@ -90,9 +92,17 @@ const Feed = () => {
     <div className="profile-page-wrapper">
       <Navbar />
 
-      <main id="main-content" className="feed-main-container">
-        <h1>Campus feed</h1>
-        <p role="status">{notice}</p>
+      <main id="main-content" className="feed-main-container feed-edition">
+        <header className="edition-masthead">
+          <p className="edition-date">
+            {new Intl.DateTimeFormat(undefined, { dateStyle: 'full' }).format(new Date())}
+          </p>
+          <h1>Campus <span>feed</span></h1>
+          <Link to="/explore" className="edition-explore">
+            Explore campus <ArrowUpRight size={17} aria-hidden="true" />
+          </Link>
+        </header>
+        <p className="edition-notice" role="status">{notice}</p>
         <div className="feed-create-cta">
           <div className="feed-cta-left">
             {user?.profile?.avatar ? (
@@ -100,14 +110,13 @@ const Feed = () => {
             ) : (
               <div className="post-avatar-fallback">{userInitial}</div>
             )}
-            <span className="feed-cta-text">What's on your mind?</span>
+            <span className="feed-cta-text">Share a photo from campus</span>
           </div>
           <Link
             to="/create"
-            className="btn-primary"
-            style={{ textDecoration: 'none', padding: '0.55rem 1.25rem', fontSize: '0.88rem' }}
+            className="btn-primary edition-create"
           >
-            📷 New Post
+            <Camera size={18} aria-hidden="true" /> New post
           </Link>
         </div>
 

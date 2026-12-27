@@ -1,8 +1,9 @@
 import { useState, useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Menu, X } from 'lucide-react';
+import { Compass, LayoutList, Menu, Plus, Shield, UserRound, X } from 'lucide-react';
 import { useAuth } from '../context/useAuth';
 import NotificationBell from './NotificationBell';
+import '../styles/signed-in-nav.css';
 
 const Navbar = ({ isOtherProfile = false, notificationSlot = null }) => {
   const { user, logout } = useAuth();
@@ -33,12 +34,13 @@ const Navbar = ({ isOtherProfile = false, notificationSlot = null }) => {
   }, [mobileMenuOpen]);
 
   const navItems = [
-    { to: '/dashboard', label: 'Feed', active: pathname === '/dashboard' },
-    { to: '/explore', label: 'Explore', active: pathname === '/explore' },
-    { to: '/create', label: 'Create', active: pathname === '/create' },
+    { to: '/dashboard', label: 'Feed', icon: LayoutList, active: pathname === '/dashboard' },
+    { to: '/explore', label: 'Explore', icon: Compass, active: pathname === '/explore' },
+    { to: '/create', label: 'Create', icon: Plus, active: pathname === '/create' },
     {
       to: '/profile',
       label: 'Profile',
+      icon: UserRound,
       active: pathname.startsWith('/profile') && !isOtherProfile,
     },
   ];
@@ -46,7 +48,8 @@ const Navbar = ({ isOtherProfile = false, notificationSlot = null }) => {
   if (user?.role === 'admin') {
     navItems.push({
       to: '/admin',
-      label: 'Admin Dashboard',
+      label: 'Admin',
+      icon: Shield,
       active: pathname === '/admin',
     });
   }
@@ -57,10 +60,10 @@ const Navbar = ({ isOtherProfile = false, notificationSlot = null }) => {
         Skip to main content
       </a>
 
-      <header className="profile-nav-header">
+      <header className="profile-nav-header signed-in-nav">
         <div className="nav-brand">
-          <Link to="/" className="brand-logo-text" aria-label="Swish Home">
-            SWISH
+          <Link to="/dashboard" className="brand-logo-text" aria-label="Swish feed">
+            SW<span>I</span>SH
           </Link>
           <span className="nav-badge">Campus</span>
         </div>
@@ -73,7 +76,8 @@ const Navbar = ({ isOtherProfile = false, notificationSlot = null }) => {
               className={`nav-item ${item.active ? 'nav-item-active' : ''}`}
               aria-current={item.active ? 'page' : undefined}
             >
-              {item.label}
+                <item.icon size={16} aria-hidden="true" />
+                {item.label}
             </Link>
           ))}
         </nav>
@@ -128,6 +132,7 @@ const Navbar = ({ isOtherProfile = false, notificationSlot = null }) => {
               aria-current={item.active ? 'page' : undefined}
               onClick={() => setOpenForPath(null)}
             >
+              <item.icon size={18} aria-hidden="true" />
               {item.label}
             </Link>
           ))}

@@ -1,5 +1,6 @@
-import { BrowserRouter, Routes, Route, Link } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Link, Navigate } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
+import { useAuth } from './context/useAuth';
 import ProtectedRoute from './routes/ProtectedRoute';
 import Login from './pages/Login';
 import Register from './pages/Register';
@@ -17,12 +18,19 @@ import AdminDashboard from './pages/AdminDashboard';
 
 import Home from './pages/Home';
 
+function HomeRoute() {
+  const { isAuthenticated, loading } = useAuth();
+
+  // AuthProvider verifies token-only sessions once we leave the public route.
+  return loading || isAuthenticated ? <Navigate to="/dashboard" replace /> : <Home />;
+}
+
 function App() {
   return (
     <BrowserRouter>
       <AuthProvider>
         <Routes>
-          <Route path="/" element={<Home />} />
+          <Route path="/" element={<HomeRoute />} />
           <Route path="/login" element={<Login />} />
           <Route path="/register" element={<Register />} />
           <Route path="/verify-email" element={<VerifyEmail />} />

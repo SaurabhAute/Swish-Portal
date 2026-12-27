@@ -193,11 +193,10 @@ test('Newsprint ' + slice + ' ' + engine, async (t) => {
     await loc('#email').waitFor();
   }
   await p.evaluate((token) => localStorage.setItem('swish_token', token), admin.token);
-  requests = 0;
   await go('/');
-  assert.equal(requests, 0);
+  await p.waitForURL('**/dashboard');
   if (slice === 'A') return assert.deepEqual(violations, []);
-  await click('.intro a');
+  await click('.brand-logo-text');
   await loc('.post-card').waitFor();
   await p.setViewportSize({ width: 320, height: 700 });
   await loc('.nav-mobile-toggle').focus();
