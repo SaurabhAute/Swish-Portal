@@ -19,6 +19,9 @@ const createNotification = async ({ recipient, sender, type, post = null, commen
       return null;
     }
 
+    if (mongoose.connection.readyState === 1 && await require('../models/Preference').exists({
+      $or: [{ owner: recipient, target: sender }, { owner: sender, target: recipient, kind: 'block' }],
+    })) return null;
     return await Notification.create({
       recipient,
       sender,
@@ -86,7 +89,7 @@ const getNotifications = async (req, res) => {
     const skip = (page - 1) * limit;
 
     const [notifications, total, unreadCount] = await Promise.all([
-      Notification.find({ recipient: currentUserId })
+      Notification.find({ ...(req.visibility && { sender: req.visibility.feed }), recipient: currentUserId })
         .sort({ createdAt: -1 })
         .skip(skip)
         .limit(limit)
@@ -99,8 +102,8 @@ const getNotifications = async (req, res) => {
           select: 'caption imageUrl isRemoved',
         })
         .lean(),
-      Notification.countDocuments({ recipient: currentUserId }),
-      Notification.countDocuments({ recipient: currentUserId, isRead: false }),
+      Notification.countDocuments({ ...(req.visibility && { sender: req.visibility.feed }), recipient: currentUserId }),
+      Notification.countDocuments({ ...(req.visibility && { sender: req.visibility.feed }), recipient: currentUserId, isRead: false }),
     ]);
 
     res.status(200).json({
@@ -129,7 +132,7 @@ const markAsRead = async (req, res) => {
     }
 
     const notification = await Notification.findById(id);
-    if (!notification) {
+    if (!notification || req.visibility?.quiet.some(id => String(id) === String(notification.sender))) {
       return res.status(404).json({ message: 'Notification not found' });
     }
 
@@ -167,7 +170,7 @@ const markAllAsRead = async (req, res) => {
   try {
     const currentUserId = req.user._id || req.user.id;
     const result = await Notification.updateMany(
-      { recipient: currentUserId, isRead: false },
+      { ...(req.visibility && { sender: req.visibility.feed }), recipient: currentUserId, isRead: false },
       { $set: { isRead: true } }
     );
 

@@ -30,6 +30,7 @@ const createReport = async (req, res) => {
     const post = await Post.findOne(
       {
         _id: postId,
+        authorId: req.visibility.people,
         isRemoved: { $ne: true },
       },
       'authorId',

@@ -7,14 +7,13 @@ function publicUser(user) {
     name: [profile.firstName, profile.lastName].filter(Boolean).join(' ').trim() || 'Unknown',
     avatar: profile.avatar || '',
     bio: profile.bio || '',
-    role: user?.role || 'user',
   };
 }
 
 // Preserve the existing feed and notification avatar key.
 function summary(user) {
-  const { id, name, avatar, role } = publicUser(user);
-  return { id, name, profilePhotoUrl: avatar, role };
+  const { id, name, avatar } = publicUser(user);
+  return { id, name, profilePhotoUrl: avatar };
 }
 
 function nameFilter(search) {

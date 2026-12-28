@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { adminService } from '../services/api';
 import '../styles/moderation.css';
+import { ManageMember } from '../components/MemberSafety';
 import Navbar from '../components/Navbar';
 
 const AdminDashboard = () => {
@@ -317,8 +318,9 @@ const AdminDashboard = () => {
 
                   <p>Role: {user.role}</p>
 
-                  <p>Status: {user.isDisabled ? 'Disabled' : 'Active'}</p>
+                  <p>Status: {user.isDisabled ? 'Disabled' : user.suspension ? 'Suspended' : 'Active'}</p>
 
+                  {user.role !== 'admin' && <ManageMember member={user} reload={() => loadUsers(directory.query, directory.page)} />}
                   {user.role !== 'admin' && (
                     <button
                       onClick={() => handleUserStatus(user.id, user.isDisabled)}

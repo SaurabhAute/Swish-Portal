@@ -921,7 +921,7 @@ async function runTests() {
       const followerSummary = body.users[0];
       assert.strictEqual(followerSummary.name, 'Sam Student');
       assert.strictEqual(followerSummary.profilePhotoUrl, 'https://avatar.png');
-      assert.strictEqual(followerSummary.role, 'user');
+      assert.strictEqual(followerSummary.role, undefined);
       assert.strictEqual(followerSummary.email, undefined, 'Followers list must NOT expose emails');
       assert.strictEqual(followerSummary.passwordHash, undefined, 'Followers list must NOT expose passwords');
     } finally {

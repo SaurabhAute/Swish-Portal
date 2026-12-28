@@ -18,6 +18,9 @@ const verifyToken = require('../middleware/verifyToken');
 
 // All routes here are protected by verifyToken
 router.use(verifyToken);
+const { preference, listPreferences } = require('../controllers/safetyController');
+router.get('/preferences', listPreferences);
+router.route('/preferences/:kind/:id').put(preference).delete(preference);
 
 // Profile CRUD endpoints (FR-02)
 router.get('/profile', getUserProfile);

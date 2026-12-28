@@ -1,4 +1,4 @@
-const { activeUserFilter } = require('../utils/activeUsers');
+const { engagement } = require('../utils/activeUsers');
 const { fields, publicUser, summary, nameFilter, userLimit } = require('../utils/publicUser');
 
 const Post = require('../models/Post');
@@ -12,19 +12,20 @@ const getTrendingPosts = async (req, res) => {
 
     const candidateLimit = Math.min(Math.max(limit * 3, 40), 80);
 
-    const posts = await Post.find({ isRemoved: { $ne: true } })
+    const posts = await Post.find({ authorId: req.visibility.feed, isRemoved: { $ne: true } })
       .select('imageUrl caption likes commentCount createdAt authorId')
       .sort({ createdAt: -1 })
       .limit(candidateLimit)
       .populate({
         path: 'authorId',
-        match: activeUserFilter(),
+
         select: fields,
       })
       .lean();
 
     const currentUserId = req.user._id || req.user.id;
 
+    await engagement(posts, req.visibility);
     const trending = posts.filter(post => post.authorId)
       .sort((a, b) => {
         const scoreA = (a.likes?.length || 0) * 2 +
@@ -67,8 +68,7 @@ const getSuggestedUsers = async (req, res) => {
     const limit = userLimit(req.query.limit);
 
     const query = {
-      ...activeUserFilter(),
-      _id: { $ne: currentUserId },
+      _id: { ...req.visibility.people, $ne: currentUserId },
     };
 
     Object.assign(query, nameFilter(search));
@@ -81,7 +81,7 @@ const getSuggestedUsers = async (req, res) => {
     const userIds = users.map((user) => user._id);
 
     const followCounts = await Follow.aggregate([
-      { $match: { followingId: { $in: userIds } } },
+      { $match: { followerId: req.visibility.people, followingId: { $in: userIds } } },
       { $group: { _id: '$followingId', count: { $sum: 1 } } },
     ]);
 

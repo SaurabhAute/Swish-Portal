@@ -1,23 +1,6 @@
 const jwt = require('jsonwebtoken');
-const mongoose = require('mongoose');
 const User = require('../models/User');
-
-const AUTH_CACHE_TTL_MS = 15 * 1000;
-const AUTH_CACHE_MAX_SIZE = 500;
-const userCache = new Map();
-
-function normalizeUser(user) {
-  if (!user) return null;
-  if (!user.id && user._id) {
-    return { ...user, id: user._id.toString() };
-  }
-  return user;
-}
-
-const invalidateUserCache = (userId) => {
-  if (!userId) return;
-  userCache.delete(userId.toString());
-};
+const { visibility, suspensionMessage } = require('../utils/activeUsers');
 
 // Verify JWT token and attach user to req.user
 const verifyToken = async (req, res, next) => {
@@ -35,36 +18,8 @@ const verifyToken = async (req, res, next) => {
 
     // Verify token
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
-    const cacheKey = decoded?.id ? decoded.id.toString() : '';
-    const canUseCache = mongoose.connection.readyState === 1 && cacheKey;
-
-    let user = null;
-    if (canUseCache) {
-      const cached = userCache.get(cacheKey);
-      if (cached && cached.expiresAt > Date.now()) {
-        user = cached.user;
-      } else if (cached) {
-        userCache.delete(cacheKey);
-      }
-    }
-
-    if (!user) {
-      // Attach user to request (without password)
-      const fetched = await User.findById(decoded.id, '-passwordHash', { lean: true });
-      user = normalizeUser(fetched);
-
-      if (canUseCache && user) {
-        if (userCache.size >= AUTH_CACHE_MAX_SIZE) {
-          userCache.clear();
-        }
-        userCache.set(cacheKey, {
-          user,
-          expiresAt: Date.now() + AUTH_CACHE_TTL_MS,
-        });
-      }
-    }
-
-    req.user = user;
+    const user = await User.findById(decoded.id, '-passwordHash', { lean: true });
+    req.user = user && { ...user, id: String(user._id || user.id) };
 
     if (!req.user) {
       return res.status(401).json({ message: 'Not authorized, user not found' });
@@ -78,12 +33,17 @@ const verifyToken = async (req, res, next) => {
     }
 
     // Prevent unverified accounts from accessing protected routes
-    if (req.user.isEmailVerified === false) {
+    if (req.user.isEmailVerified !== true) {
       return res.status(403).json({
         message: 'Please verify your email address before accessing this resource.',
       });
     }
 
+    const message = suspensionMessage(user);
+    if (message) return res.status(403).json({ message });
+    if (/^\/api\/(users|posts|comments|notifications|explore|reports|media)$/i.test(req.baseUrl)) {
+      req.visibility = await visibility(user);
+    }
     next();
   } catch (error) {
     console.error('Token verification failed:', error.message);
@@ -91,6 +51,6 @@ const verifyToken = async (req, res, next) => {
   }
 };
 
-verifyToken.invalidateUserCache = invalidateUserCache;
+
 
 module.exports = verifyToken;

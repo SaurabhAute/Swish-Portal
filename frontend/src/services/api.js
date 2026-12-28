@@ -41,6 +41,29 @@ api.interceptors.request.use(
   }
 );
 
+api.interceptors.response.use(response => response, error => {
+  const message = error.response?.data?.message || '';
+  if (error.response?.status === 403 && /^(Your account has been disabled|Account suspended until)/.test(message)) {
+    localStorage.removeItem('swish_token');
+    localStorage.removeItem('swish_user');
+    if (location.pathname !== '/login') {
+      sessionStorage.setItem('swish_status', message);
+      location.replace('/login');
+    }
+  }
+  return Promise.reject(error);
+});
+
+export const safety = {
+  preferences: async () => (await api.get('/users/preferences')).data.preferences,
+  change: (id, kind, remove) => api.request({
+    url: '/users/preferences/' + kind + '/' + id, method: remove ? 'delete' : 'put',
+  }),
+  manage: (id, action, data) => api.request({
+    url: '/admin/users/' + id + '/' + action, method: data ? 'put' : 'delete', data,
+  }),
+};
+
 export const authService = {
   register: async (userData) => {
     const response = await api.post('/auth/register', userData);

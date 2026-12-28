@@ -29,9 +29,12 @@ const userSchema = new mongoose.Schema(
       type: String,
       sparse: true,
     },
+    suspension: {
+      until: Date, reason: String, by: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+    },
     role: {
       type: String,
-      enum: ['user', 'admin', 'moderator'],
+      enum: ['user', 'admin', 'moderator', 'student', 'faculty'],
       default: 'user',
     },
     isDisabled: {
@@ -114,6 +117,7 @@ userSchema.methods.getResetPasswordToken = function () {
 // Remove sensitive fields from JSON responses
 userSchema.methods.toJSON = function () {
   const user = this.toObject();
+  delete user.suspension;
   delete user.passwordHash;
   delete user.resetPasswordToken;
   delete user.resetPasswordExpire;

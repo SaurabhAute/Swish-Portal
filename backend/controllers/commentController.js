@@ -16,7 +16,7 @@ const addComment = async (req, res) => {
     }
 
     const post = await Post.findById(postId, 'authorId isRemoved', { lean: true });
-    if (!post || post.isRemoved) {
+    if (!post || post.isRemoved || req.visibility?.excludes(post.authorId)) {
       return res.status(404).json({ message: 'Post not found' });
     }
 
@@ -84,16 +84,16 @@ const getComments = async (req, res) => {
     }
 
     const [post, cursorComment] = await Promise.all([
-      Post.findById(postId, 'isRemoved', { lean: true }),
+      Post.findById(postId, 'authorId isRemoved', { lean: true }),
       cursor ? Comment.findById(cursor, 'createdAt', { lean: true }) : Promise.resolve(null),
     ]);
 
-    if (!post || post.isRemoved) {
+    if (!post || post.isRemoved || req.visibility?.excludes(post.authorId)) {
       return res.status(404).json({ message: 'Post not found' });
     }
 
     const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 10, 1), 50);
-    const query = { postId, isRemoved: { $ne: true } };
+    const query = { postId, ...(req.visibility && { authorId: req.visibility.feed }), isRemoved: { $ne: true } };
 
     if (cursorComment) {
       query.createdAt = { $gt: cursorComment.createdAt };
@@ -133,8 +133,12 @@ const deleteComment = async (req, res) => {
       return res.status(400).json({ message: 'Invalid comment ID' });
     }
 
-    const comment = await Comment.findById(id, 'authorId postId', { lean: true });
-    if (!comment) {
+    const comment = await Comment.findById(id, 'authorId postId isRemoved', { lean: true });
+    if (req.visibility && comment) {
+      const post = await Post.findById(comment.postId);
+      if (!post || post.isRemoved || req.visibility.excludes(post.authorId)) return res.status(404).json({ message: 'Comment not found' });
+    }
+    if (!comment || comment.isRemoved || req.visibility?.excludes(comment.authorId)) {
       return res.status(404).json({ message: 'Comment not found' });
     }
 

@@ -21,7 +21,7 @@ const followUser = async (req, res) => {
     }
 
     const targetUser = await User.findById(id);
-    if (!targetUser) {
+    if (!targetUser || req.visibility?.excludes(id)) {
       return res.status(404).json({ message: 'User not found' });
     }
 
@@ -38,8 +38,8 @@ const followUser = async (req, res) => {
       }
     }
 
-    const followersCount = await Follow.countDocuments({ followingId: id });
-    const followingCount = await Follow.countDocuments({ followerId: currentUserId });
+    const followersCount = await Follow.countDocuments({ followingId: id, ...(req.visibility && { followerId: req.visibility.people }) });
+    const followingCount = await Follow.countDocuments({ followerId: currentUserId, ...(req.visibility && { followingId: req.visibility.people }) });
 
     await createNotification({ recipient: id, sender: currentUserId, type: 'follow' });
 
@@ -73,7 +73,7 @@ const unfollowUser = async (req, res) => {
     }
 
     const targetUser = await User.findById(id);
-    if (!targetUser) {
+    if (!targetUser || req.visibility?.excludes(id)) {
       return res.status(404).json({ message: 'User not found' });
     }
 
@@ -83,8 +83,8 @@ const unfollowUser = async (req, res) => {
       followingId: id,
     });
 
-    const followersCount = await Follow.countDocuments({ followingId: id });
-    const followingCount = await Follow.countDocuments({ followerId: currentUserId });
+    const followersCount = await Follow.countDocuments({ followingId: id, ...(req.visibility && { followerId: req.visibility.people }) });
+    const followingCount = await Follow.countDocuments({ followerId: currentUserId, ...(req.visibility && { followingId: req.visibility.people }) });
 
     res.status(200).json({
       success: true,
@@ -111,7 +111,7 @@ const getFollowers = async (req, res) => {
     }
 
     const targetUser = await User.findById(id);
-    if (!targetUser) {
+    if (!targetUser || req.visibility?.excludes(id)) {
       return res.status(404).json({ message: 'User not found' });
     }
 
@@ -119,7 +119,7 @@ const getFollowers = async (req, res) => {
     const page = Math.max(parseInt(req.query.page, 10) || 1, 1);
     const skip = (page - 1) * limit;
 
-    const follows = await Follow.find({ followingId: id })
+    const follows = await Follow.find({ followingId: id, ...(req.visibility && { followerId: req.visibility.people }) })
       .sort({ createdAt: -1 })
       .skip(skip)
       .limit(limit)
@@ -128,7 +128,7 @@ const getFollowers = async (req, res) => {
         select: fields,
       });
 
-    const total = await Follow.countDocuments({ followingId: id });
+    const total = await Follow.countDocuments({ followingId: id, ...(req.visibility && { followerId: req.visibility.people }) });
 
     const users = follows
       .filter((f) => f.followerId)
@@ -162,7 +162,7 @@ const getFollowing = async (req, res) => {
     }
 
     const targetUser = await User.findById(id);
-    if (!targetUser) {
+    if (!targetUser || req.visibility?.excludes(id)) {
       return res.status(404).json({ message: 'User not found' });
     }
 
@@ -170,7 +170,7 @@ const getFollowing = async (req, res) => {
     const page = Math.max(parseInt(req.query.page, 10) || 1, 1);
     const skip = (page - 1) * limit;
 
-    const follows = await Follow.find({ followerId: id })
+    const follows = await Follow.find({ followerId: id, ...(req.visibility && { followingId: req.visibility.people }) })
       .sort({ createdAt: -1 })
       .skip(skip)
       .limit(limit)
@@ -179,7 +179,7 @@ const getFollowing = async (req, res) => {
         select: fields,
       });
 
-    const total = await Follow.countDocuments({ followerId: id });
+    const total = await Follow.countDocuments({ followerId: id, ...(req.visibility && { followingId: req.visibility.people }) });
 
     const users = follows
       .filter((f) => f.followingId)

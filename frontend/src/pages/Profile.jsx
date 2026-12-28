@@ -10,6 +10,7 @@ import {
   getFollowing,
 } from '../services/api';
 import PostCard from '../components/PostCard';
+import { Preferences } from '../components/MemberSafety';
 import Navbar from '../components/Navbar';
 
 function Modal({ title, onDismiss, children }) {
@@ -463,9 +464,7 @@ const ProfilePage = () => {
                   <div className="hero-user-details">
                     <div className="hero-name-row">
                       <h1>{otherUser?.name || 'User'}</h1>
-                      <span className={`role-badge role-badge-${otherUser?.role || 'user'}`}>
-                        {otherUser?.role?.toUpperCase()}
-                      </span>
+
                       <button
                         type="button"
                         onClick={handleToggleFollow}
@@ -484,6 +483,7 @@ const ProfilePage = () => {
                         <span>{followError}</span>
                       </div>
                     )}
+                    <Preferences target={id} />
                     {otherUser?.bio && <p className="hero-bio">“{otherUser.bio}”</p>}
 
                     <div className="hero-meta-row">
@@ -561,9 +561,7 @@ const ProfilePage = () => {
                       ? `${formData.firstName} ${formData.lastName}`
                       : user?.email?.split('@')[0]}
                   </h1>
-                  <span className={`role-badge role-badge-${user?.role || 'user'}`}>
-                    {user?.role?.toUpperCase()}
-                  </span>
+
                 </div>
                 <p className="hero-email">{user?.email}</p>
                 {formData.bio && <p className="hero-bio">“{formData.bio}”</p>}
@@ -847,6 +845,7 @@ const ProfilePage = () => {
           {activeTab === 'security' && (
             <div className="tab-pane-card">
               <div className="pane-header">
+                <Preferences />
                 <h2>Change Password</h2>
                 <p>Ensure your account is using a secure password</p>
               </div>
@@ -996,14 +995,7 @@ const ProfilePage = () => {
                   <span className="detail-label">Email</span>
                   <span className="detail-value">{user?.email}</span>
                 </div>
-                <div className="account-detail-item">
-                  <span className="detail-label">Assigned Role</span>
-                  <span className="detail-value">
-                    <span className={`role-badge role-badge-${user?.role || 'user'}`}>
-                      {user?.role}
-                    </span>
-                  </span>
-                </div>
+
               </div>
 
               {/* Danger Zone */}
@@ -1135,9 +1127,7 @@ const ProfilePage = () => {
                         )}
                         <div className="follow-user-meta">
                           <span className="follow-user-name">{item.name}</span>
-                          <span className={`role-badge role-badge-${item.role || 'user'}`}>
-                            {item.role || 'user'}
-                          </span>
+
                         </div>
                       </Link>
                     );

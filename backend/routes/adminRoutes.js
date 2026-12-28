@@ -39,6 +39,10 @@ router.get('/posts/removed', getRemovedPosts);
 // Update report status
 router.patch('/reports/:id/status', updateReportStatus);
 
+const { manageMember } = require('../controllers/safetyController');
+router.route('/users/:id/suspension').put(manageMember).delete(manageMember);
+router.put('/users/:id/role', manageMember);
+
 // Admin user management
 router.get('/users', getAllUsers);
 router.patch('/users/:id/status', updateUserStatus);

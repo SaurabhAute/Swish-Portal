@@ -10,7 +10,8 @@ function normalizeDomain(domain) {
 }
 
 function isValidDomain(domain) {
-  return domain === '*' || DOMAIN_REGEX.test(domain);
+  return (domain === '*' && process.env.NODE_ENV !== 'production') ||
+    (domain.length <= 253 && DOMAIN_REGEX.test(domain) && domain.split('.').every(part => part.length <= 63 && !part.startsWith('-') && !part.endsWith('-')));
 }
 
 function parseEnvDomains() {
@@ -24,7 +25,7 @@ function parseEnvDomains() {
 async function getAllowedDomains() {
   const settings = await CampusSettings.findOne({ key: 'default' }).lean();
   if (settings && Array.isArray(settings.allowedDomains)) {
-    return settings.allowedDomains.map(normalizeDomain).filter(Boolean);
+    return settings.allowedDomains.map(normalizeDomain).filter(isValidDomain);
   }
   return parseEnvDomains();
 }
@@ -41,7 +42,7 @@ function generateInviteCodeString() {
  * @returns {Promise<{ verified: boolean, method?: 'domain'|'invite_code', inviteId?: any }>}
  */
 async function verifyCampusAccess({ email, inviteCode }) {
-  const emailDomain = typeof email === 'string' ? email.split('@')[1]?.toLowerCase().trim() : '';
+  const emailDomain = typeof email === 'string' && /^[^@\s]+@[^@\s]+$/.test(email) ? email.split('@')[1]?.toLowerCase().trim() : '';
   const allowedDomains = await getAllowedDomains();
 
   if (allowedDomains.includes('*') || (emailDomain && allowedDomains.includes(emailDomain))) {

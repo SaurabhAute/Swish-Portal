@@ -1,3 +1,4 @@
+const { suspensionMessage } = require('../utils/activeUsers');
 const crypto = require('crypto');
 const jwt = require('jsonwebtoken');
 const User = require('../models/User');
@@ -211,6 +212,7 @@ const verifyEmail = async (req, res) => {
     addTrustedDevice(user, deviceHash, deviceLabel);
     await user.save({ validateBeforeSave: false });
 
+    if (suspensionMessage(user)) return res.status(403).json({ message: suspensionMessage(user) });
     const token = generateToken(user._id, user.role);
 
     return res.status(200).json({
@@ -300,6 +302,7 @@ const login = async (req, res) => {
       return res.status(401).json({ message: 'Invalid email or password' });
     }
 
+    if (suspensionMessage(user)) return res.status(403).json({ message: suspensionMessage(user) });
     if (user.isDisabled) {
       return res.status(403).json({
         message: 'Your account has been disabled. Please contact the administrator.',
@@ -370,6 +373,7 @@ const login = async (req, res) => {
       }
     }
 
+    if (suspensionMessage(user)) return res.status(403).json({ message: suspensionMessage(user) });
     const token = generateToken(user._id, user.role);
 
     return res.status(200).json({
@@ -447,6 +451,7 @@ const googleLogin = async (req, res) => {
       });
     }
 
+    if (suspensionMessage(user)) return res.status(403).json({ message: suspensionMessage(user) });
     const token = generateToken(user._id, user.role);
     return res.status(200).json({
       message: 'Login successful',
@@ -572,6 +577,7 @@ const getLoginStatus = async (req, res) => {
       return res.status(403).json({ message: 'Account unavailable.' });
     }
 
+    if (suspensionMessage(user)) return res.status(403).json({ message: suspensionMessage(user) });
     const token = generateToken(user._id, user.role);
     return res.status(200).json({
       status: 'approved',
@@ -668,6 +674,7 @@ const resetPassword = async (req, res) => {
     user.trustedDevices = []; // Forget all trusted devices on password reset
     await user.save();
 
+    if (suspensionMessage(user)) return res.status(403).json({ message: suspensionMessage(user) });
     const authToken = generateToken(user._id, user.role);
 
     return res.status(200).json({

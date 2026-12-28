@@ -4,7 +4,7 @@ const pw = require('playwright');
 const assert = require('node:assert/strict');
 const [slice = 'all', engine = 'chromium'] = process.argv.slice(2);
 assert.ok(['chromium', 'webkit', 'firefox'].includes(engine));
-assert.ok(['all', 'A', 'B', 'C', 'D'].includes(slice));
+assert.ok(['all', 'A', 'B', 'C', 'D', 'safety'].includes(slice));
 test('Newsprint ' + slice + ' ' + engine, async (t) => {
   const violations = [];
   process.env.VITE_API_URL = '/api';
@@ -30,7 +30,8 @@ test('Newsprint ' + slice + ' ' + engine, async (t) => {
   const item = await post(author);
   item.caption = 'Library roof at golden hour.';
   await item.save();
-  await call(author, 'users/' + admin.id + '/follow', 'post');
+  await call(author, 'users/' + admin.id + '/follow', 'post').expect(404);
+  await require('../backend/models/Notification').create({ recipient: admin.id, sender: author.id, type: 'follow' });
   const browser = await pw[engine].launch();
   t.after(() => browser.close());
   const p = await browser.newPage({ reducedMotion: 'reduce' });
@@ -87,6 +88,62 @@ test('Newsprint ' + slice + ' ' + engine, async (t) => {
     }
     console.log(engine, name, 'checked');
   };
+  if (slice === 'safety') {
+    const viewer = await person({ profile: { firstName: 'June' } });
+    const signIn = async account => {
+      await p.goto(base + '/login');
+      await p.evaluate(token => {
+        localStorage.clear();
+        localStorage.setItem('swish_token', token);
+      }, account.token);
+      await go('/dashboard');
+    };
+    const press = name => p.getByRole('button', { name, exact: true }).first().click();
+    p.on('dialog', dialog => dialog.accept());
+    await signIn(viewer);
+    await loc('.post-card').waitFor();
+    assert.equal(await p.locator('a[href*="' + admin.id + '"]').count(), 0);
+    await go('/profile/' + author.id);
+    assert.equal(await p.locator('.role-badge').count(), 0);
+    await press('Mute');
+    await press('Unmute');
+    await press('Block');
+    await p.waitForURL('**/dashboard');
+    await go('/profile');
+    await p.locator('.tab-btn').nth(2).click();
+    await press('Unblock');
+    await p.getByText('No blocked or muted members.').waitFor();
+    await signIn(admin);
+    await go('/admin');
+    const card = p.locator('.admin-users > div').filter({ hasText: 'Alice' }).first();
+    await card.locator('summary').click();
+    await card.locator('select').selectOption('faculty');
+    await card.getByText('Save role').click();
+    await card.getByText('Role: faculty').waitFor();
+    if (!await card.locator('[name=reason]').isVisible()) await card.locator('summary').click();
+    await card.locator('[name=reason]').fill('Temporary restriction');
+    await card.locator('[name=until]').fill('2099-01-01T12:00');
+    await card.getByText('Suspend', {exact:true}).click();
+    await card.getByText('Status: Suspended').waitFor();
+    if (!await card.getByText('Lift suspension').isVisible()) await card.locator('summary').click();
+    await card.getByText('Lift suspension').click();
+    await card.getByText('Status: Active').waitFor();
+    await card.getByText('Disable Account').click();
+    await card.getByText('Reactivate').waitFor();
+    await signIn(viewer);
+    assert.equal(await p.locator('.post-card').count(), 0);
+    await call(admin,'admin/posts/'+item.id+'/remove','patch').expect(200);
+    await signIn(admin);
+    await go('/admin');
+    await card.getByText('Reactivate').click();
+    await card.getByText('Disable Account').waitFor();
+    await signIn(viewer);
+    assert.equal(await p.locator('.post-card').count(), 0);
+    await call(admin,'admin/posts/'+item.id+'/restore','patch').expect(200);
+    await go('/dashboard');
+    await loc('.post-card').waitFor();
+    return assert.deepEqual(violations, []);
+  }
   await go('/');
   if (slice === 'A' || slice === 'all') {
     await scan('home');
@@ -293,7 +350,7 @@ test('Newsprint ' + slice + ' ' + engine, async (t) => {
     await go('/admin');
     await loc('.report-card').waitFor();
     await scan('admin');
-    await loc('.admin select').selectOption('spam');
+    await loc('.admin select:has(option[value=spam])').selectOption('spam');
     await loc('.report-card').waitFor();
     p.on('dialog', (d) => d.accept());
     const press = (name) => p.getByRole('button', { name, exact: true }).first().click();

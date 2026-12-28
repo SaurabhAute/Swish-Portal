@@ -15,7 +15,8 @@ const Login = () => {
   const [formData, setFormData] = useState({ email: '', password: '' });
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
-  const [error, setError] = useState('');
+  const [error, setError] = useState(() => sessionStorage.getItem('swish_status') || '');
+  useEffect(() => { sessionStorage.removeItem('swish_status'); }, []);
   const [turnstileToken, setTurnstileToken] = useState('');
   const [requiresVerification, setRequiresVerification] = useState(false);
   const [approvalPollId, setApprovalPollId] = useState('');

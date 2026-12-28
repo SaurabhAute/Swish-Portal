@@ -1,5 +1,6 @@
 const { fields, summary } = require('../utils/publicUser');
 const mongoose = require('mongoose');
+const { engagement } = require('../utils/activeUsers');
 const Post = require('../models/Post');
 const cloudinary = require('../config/cloudinary');
 const { createNotification } = require('./notificationController');
@@ -55,7 +56,7 @@ const getFeed = async (req, res) => {
     const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 10, 1), 50);
     const cursor = req.query.cursor; // cursor is the _id of the last post from the previous page
 
-    const query = { isRemoved: { $ne: true } };
+    const query = { ...(req.visibility && { authorId: req.visibility.feed }), isRemoved: { $ne: true } };
 
     // Cursor-based pagination: fetch posts older than the cursor
     if (cursor) {
@@ -64,12 +65,12 @@ const getFeed = async (req, res) => {
       }
       const cursorPost = await Post.findById(cursor, 'createdAt', { lean: true });
       if (cursorPost) {
-        query.createdAt = { $lt: cursorPost.createdAt };
+        query.$or = [{ createdAt: { $lt: cursorPost.createdAt } }, { createdAt: cursorPost.createdAt, _id: { $lt: cursor } }];
       }
     }
 
     const posts = await Post.find(query, null, { lean: true })
-      .sort({ createdAt: -1 })
+      .sort({ createdAt: -1, _id: -1 })
       .limit(limit + 1) // fetch one extra to determine hasMore
       .populate({
         path: 'authorId',
@@ -78,6 +79,7 @@ const getFeed = async (req, res) => {
 
     const hasMore = posts.length > limit;
     const slicedPosts = hasMore ? posts.slice(0, limit) : posts;
+    await engagement(slicedPosts, req.visibility);
     const nextCursor = hasMore ? slicedPosts[slicedPosts.length - 1]._id : null;
     const currentUserId = req.user?._id || req.user?.id;
 
@@ -106,6 +108,7 @@ const getUserPosts = async (req, res) => {
     const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 10, 1), 50);
     const cursor = req.query.cursor;
 
+    if (req.visibility?.excludes(userId)) return res.status(404).json({ message: 'User not found' });
     const query = { authorId: userId, isRemoved: { $ne: true } };
 
     if (cursor) {
@@ -114,12 +117,12 @@ const getUserPosts = async (req, res) => {
       }
       const cursorPost = await Post.findById(cursor, 'createdAt', { lean: true });
       if (cursorPost) {
-        query.createdAt = { $lt: cursorPost.createdAt };
+        query.$or = [{ createdAt: { $lt: cursorPost.createdAt } }, { createdAt: cursorPost.createdAt, _id: { $lt: cursor } }];
       }
     }
 
     const posts = await Post.find(query, null, { lean: true })
-      .sort({ createdAt: -1 })
+      .sort({ createdAt: -1, _id: -1 })
       .limit(limit + 1)
       .populate({
         path: 'authorId',
@@ -128,6 +131,7 @@ const getUserPosts = async (req, res) => {
 
     const hasMore = posts.length > limit;
     const slicedPosts = hasMore ? posts.slice(0, limit) : posts;
+    await engagement(slicedPosts, req.visibility);
     const nextCursor = hasMore ? slicedPosts[slicedPosts.length - 1]._id : null;
     const currentUserId = req.user?._id || req.user?.id;
 
@@ -155,7 +159,7 @@ const deletePost = async (req, res) => {
 
     const post = await Post.findById(id);
 
-    if (!post) {
+    if (!post || post.isRemoved || req.visibility?.excludes(post.authorId)) {
       return res.status(404).json({ message: 'Post not found' });
     }
 
@@ -194,7 +198,7 @@ const toggleLike = async (req, res) => {
     }
 
     const post = await Post.findById(id, 'authorId isRemoved likes', { lean: true });
-    if (!post || post.isRemoved) {
+    if (!post || post.isRemoved || req.visibility?.excludes(post.authorId)) {
       return res.status(404).json({ message: 'Post not found' });
     }
 
@@ -227,7 +231,7 @@ const toggleLike = async (req, res) => {
     const liked = Array.isArray(updatedPost.likes) && updatedPost.likes.some(
       (likerId) => (likerId && likerId.toString() === currentUserIdStr)
     );
-    const likeCount = Array.isArray(updatedPost.likes) ? updatedPost.likes.length : 0;
+    const likeCount = Array.isArray(updatedPost.likes) ? updatedPost.likes.filter(id => !req.visibility?.excludes(id)).length : 0;
 
     if (liked && post.authorId.toString() !== currentUserIdStr) {
       await createNotification({ recipient: post.authorId, sender: currentUserId, type: 'like', post: post._id });
