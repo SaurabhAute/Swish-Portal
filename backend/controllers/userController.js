@@ -40,25 +40,24 @@ const updateUserProfile = async (req, res) => {
       return res.status(404).json({ message: 'User not found' });
     }
 
-    const { firstName, lastName, bio, avatar, phone } = req.body;
+    const { firstName, lastName, bio, phone } = req.body;
+    let { avatar } = req.body;
 
     // Validate bio length
     if (bio && bio.length > 500) {
       return res.status(400).json({ message: 'Bio cannot exceed 500 characters' });
     }
 
-    // Avatar validation (NFR-03)
-    if (avatar) {
-      if (avatar.startsWith('data:image/')) {
-        const matches = avatar.match(/^data:image\/(jpeg|png|webp|gif);base64,/);
-        if (!matches) {
-          return res.status(400).json({ message: 'Only JPEG, PNG, WebP, and GIF images are allowed' });
-        }
-        if (avatar.length > 3 * 1024 * 1024) {
-          return res.status(400).json({ message: 'Image size should be under 2MB' });
-        }
-      } else if (!avatar.startsWith('http://') && !avatar.startsWith('https://')) {
-        return res.status(400).json({ message: 'Invalid photo URL format' });
+    if (avatar !== undefined && avatar !== '' && avatar !== user.profile?.avatar) {
+      const match = typeof avatar === 'string' && /^data:(image\/(?:jpeg|png|webp|gif));base64,([A-Za-z0-9+/]+={0,2})$/.exec(avatar);
+      if (!match) return res.status(400).json({ message: 'Only JPEG, PNG, WebP, and GIF files are allowed.' });
+      const input = Buffer.from(match[2], 'base64');
+      if (input.length > 2 * 1024 * 1024) return res.status(400).json({ message: 'Maximum avatar size is 2 MB.' });
+      try {
+        const output = await require('../utils/images').normalize(input, match[1], true);
+        avatar = 'data:image/webp;base64,' + output.toString('base64');
+      } catch {
+        return res.status(400).json({ message: 'Choose a valid still image matching its file type.' });
       }
     }
 

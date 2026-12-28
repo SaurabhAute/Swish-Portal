@@ -160,9 +160,10 @@ export const postService = {
    * @param {string} caption - Optional caption text
    * @returns {Promise<object>} - { message, post }
    */
-  createPost: async (imageFile, caption = '') => {
+  createPost: async (imageFile, caption = '', requestId) => {
     const formData = new FormData();
     formData.append('image', imageFile);
+    if (requestId) formData.append('requestId', requestId);
     formData.append('caption', caption);
 
     const response = await api.post('/posts', formData, {
@@ -429,3 +430,8 @@ export const announcements = {
     data: { title, body, version: __v, requestId },
   })).data,
 };
+
+export async function loadMedia(path, signal) {
+  const response = await api.get(path, { responseType: 'blob', signal });
+  return URL.createObjectURL(response.data);
+}

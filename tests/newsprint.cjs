@@ -295,6 +295,8 @@ test('Newsprint ' + slice + ' ' + engine, async (t) => {
     await scan('create');
     const uploader = require('../backend/config/cloudinary').uploader;
     let fail = true;
+    require('../backend/utils/images').download = async () =>
+      require('../backend/node_modules/sharp')('frontend/src/assets/hero.png').webp().toBuffer();
     uploader.upload_stream = (_, cb) =>
       new (require('stream').Writable)({
         write(c, e, done) {

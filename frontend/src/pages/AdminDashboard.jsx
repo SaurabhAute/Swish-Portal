@@ -1,3 +1,4 @@
+import PostImage from '../components/PostImage';
 import React, { useCallback, useEffect, useState } from 'react';
 import { adminService } from '../services/api';
 import '../styles/moderation.css';
@@ -373,7 +374,7 @@ const AdminDashboard = () => {
             {!removed.posts.length && <p>No removed posts.</p>}
             {removed.posts.map((item) => (
               <article key={item._id}>
-                <img src={item.imageUrl} alt="Removed post" />
+                <PostImage src={item.imageUrl} alt="Removed post" />
                 <p>{item.caption}</p>
                 {item.removedAt && <p>{new Date(item.removedAt).toLocaleString()}</p>}
                 {item.removalReason && <p>{item.removalReason}</p>}
@@ -478,7 +479,7 @@ const AdminDashboard = () => {
                           <strong>Caption:</strong> {post.caption || 'No caption'}
                         </p>
 
-                        <img src={post.imageUrl} alt="Reported post" />
+                        <PostImage src={post.imageUrl} alt="Reported post" />
 
                         {!post.isRemoved && (
                           <div>

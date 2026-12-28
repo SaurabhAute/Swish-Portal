@@ -8,6 +8,7 @@ const postSchema = new mongoose.Schema(
       required: [true, 'Author is required'],
       index: true,
     },
+    requestId: { type: String, maxlength: 64 },
     imageUrl: {
       type: String,
       required: [true, 'Image URL is required'],
@@ -49,4 +50,5 @@ const postSchema = new mongoose.Schema(
 postSchema.index({ createdAt: -1 });
 postSchema.index({ isRemoved: 1, createdAt: -1 });
 
+postSchema.index({ authorId: 1, requestId: 1 }, { unique: true, partialFilterExpression: { requestId: { $type: 'string' } } });
 module.exports = mongoose.model('Post', postSchema);

@@ -48,6 +48,9 @@ app.use(express.urlencoded({ extended: true, limit: '100kb' }));
 // ── Routes ────────────────────────────────────────────────
 app.use('/api/auth', require('./routes/authRoutes'));
 app.use('/api/users', require('./routes/userRoutes'));
+const media = express.Router();
+media.get('/posts/:id', require('./middleware/verifyToken'), require('./controllers/postController').media);
+app.use('/api/media', media);
 app.use('/api/posts', require('./routes/postRoutes'));
 app.use('/api/comments', require('./routes/commentRoutes'));
 app.use('/api/explore', require('./routes/exploreRoutes'));

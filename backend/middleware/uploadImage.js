@@ -1,20 +1,7 @@
 const multer = require('multer');
-const { CloudinaryStorage } = require('multer-storage-cloudinary');
-const cloudinary = require('../config/cloudinary');
-
 // Allowed MIME types
 const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5 MB
-
-// Cloudinary storage configuration
-const storage = new CloudinaryStorage({
-  cloudinary,
-  params: {
-    folder: 'swish/posts',
-    allowed_formats: ['jpg', 'jpeg', 'png', 'webp'],
-    transformation: [{ quality: 'auto', fetch_format: 'auto' }],
-  },
-});
 
 // File filter – reject anything that isn't an allowed image type
 const fileFilter = (req, file, cb) => {
@@ -28,9 +15,9 @@ const fileFilter = (req, file, cb) => {
 
 // Multer instance – single file in field "image", max 5 MB
 const upload = multer({
-  storage,
+  storage: multer.memoryStorage(),
   fileFilter,
-  limits: { fileSize: MAX_FILE_SIZE },
+  limits: { fileSize: MAX_FILE_SIZE, fields: 3, fieldSize: 4096, files: 1 },
 });
 
 /**

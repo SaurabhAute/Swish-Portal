@@ -2,6 +2,7 @@ const { fields, summary } = require('../utils/publicUser');
 const mongoose = require('mongoose');
 const { engagement } = require('../utils/activeUsers');
 const Post = require('../models/Post');
+const images = require('../utils/images');
 const cloudinary = require('../config/cloudinary');
 const { createNotification } = require('./notificationController');
 
@@ -16,6 +17,7 @@ const createPost = async (req, res) => {
     }
 
     let caption = '';
+    if (req.body.caption && typeof req.body.caption !== 'string') return res.status(400).json({ message: 'Invalid caption.' });
     if (req.body.caption) {
       caption = req.body.caption.trim();
       if (caption.length > 500) {
@@ -23,10 +25,30 @@ const createPost = async (req, res) => {
       }
     }
 
+    const authorId = req.user._id;
+    const { requestId } = req.body;
+    if (requestId !== undefined) {
+      if (typeof requestId !== 'string' || !/^[a-zA-Z0-9-]{8,64}$/.test(requestId)) {
+        return res.status(400).json({ message: 'Invalid request ID.' });
+      }
+      const existing = await Post.findOne({ authorId, requestId }).populate('authorId', fields);
+      if (existing) {
+        if (existing.isRemoved || existing.caption !== caption) return res.status(409).json({ message: 'Post has changed. Check your feed.' });
+        return res.json({ message: 'Post already published.', post: formatPost(existing, authorId) });
+      }
+    }
+    let buffer;
+    try {
+      buffer = await images.normalize(req.file.buffer, req.file.mimetype);
+    } catch {
+      return res.status(400).json({ message: 'Choose a valid, matching still image (JPEG, PNG or WebP, up to 20 megapixels).' });
+    }
+    const _id = new mongoose.Types.ObjectId();
+    const imagePublicId = await images.store(buffer);
     const post = await Post.create({
-      authorId: req.user._id || req.user.id,
-      imageUrl: req.file.path,
-      imagePublicId: req.file.filename,
+      _id, authorId, requestId,
+      imageUrl: '/media/posts/' + _id,
+      imagePublicId,
       caption,
     });
 
@@ -43,7 +65,7 @@ const createPost = async (req, res) => {
       post: formatPost(post, currentUserId),
     });
   } catch (error) {
-    console.error('createPost error:', error.message);
+    if (error.code === 11000) return res.status(409).json({ message: 'Already submitted. Check the feed.' });
     res.status(500).json({ message: 'Server error while creating post' });
   }
 };
@@ -171,7 +193,7 @@ const deletePost = async (req, res) => {
 
     // Delete the image from Cloudinary
     try {
-      await cloudinary.uploader.destroy(post.imagePublicId);
+      await cloudinary.uploader.destroy(post.imagePublicId, post.imageUrl.startsWith('/media/posts/') ? { type: 'authenticated' } : {});
     } catch (cloudErr) {
       console.error('Cloudinary delete error:', cloudErr.message);
       // Continue with post deletion even if Cloudinary cleanup fails
@@ -273,7 +295,7 @@ function formatPost(post, currentUserId) {
     authorId: authorSummary.id,
     author: authorSummary,
     imageUrl: post.imageUrl,
-    imagePublicId: post.imagePublicId,
+
     caption: post.caption,
     likeCount: likesArray.length,
     likedByMe,
@@ -283,7 +305,24 @@ function formatPost(post, currentUserId) {
   };
 }
 
+async function media(req, res) {
+  const { id } = req.params;
+  if (!mongoose.isObjectIdOrHexString(id)) return res.status(400).json({ message: 'Invalid post ID.' });
+  const post = await Post.findById(id).lean();
+  if (!post || post.imageUrl !== '/media/posts/' + id ||
+      (req.user.role !== 'admin' && (post.isRemoved || req.visibility.excludes(post.authorId)))) {
+    return res.status(404).json({ message: 'Post not found' });
+  }
+  try {
+    const data = await images.download(post.imagePublicId);
+    res.set('Cache-Control', 'private, no-store').type('image/webp').send(data);
+  } catch {
+    res.status(502).json({ message: 'Image temporarily unavailable.' });
+  }
+}
+
 module.exports = {
+  media,
   createPost,
   getFeed,
   getUserPosts,
