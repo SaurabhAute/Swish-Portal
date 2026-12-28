@@ -38,7 +38,7 @@ const Login = () => {
       } catch (err) {
         if (!active) return;
         const status = err.response?.data?.status;
-        if (status === 'denied' || status === 'expired') {
+        if (status === 'denied' || status === 'expired' || err.response?.status === 403) {
           clearInterval(interval);
           setApprovalPollId('');
           setApprovalMessage('');

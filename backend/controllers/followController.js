@@ -16,7 +16,7 @@ const followUser = async (req, res) => {
     }
 
     const currentUserId = req.user._id || req.user.id;
-    if (currentUserId.toString() === id.toString()) {
+    if (currentUserId.toString() === id.toString().toLowerCase()) {
       return res.status(400).json({ message: 'You cannot follow yourself' });
     }
 
@@ -68,7 +68,7 @@ const unfollowUser = async (req, res) => {
     }
 
     const currentUserId = req.user._id || req.user.id;
-    if (currentUserId.toString() === id.toString()) {
+    if (currentUserId.toString() === id.toString().toLowerCase()) {
       return res.status(400).json({ message: 'You cannot unfollow yourself' });
     }
 

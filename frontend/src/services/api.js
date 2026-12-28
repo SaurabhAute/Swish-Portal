@@ -44,10 +44,12 @@ api.interceptors.request.use(
 api.interceptors.response.use(response => response, error => {
   const message = error.response?.data?.message || '';
   if (error.response?.status === 403 && /^(Your account has been disabled|Account suspended until)/.test(message)) {
+    const localMessage = message.replace(/until (\d{4}-\d\d-\d\dT[\d:.]+Z)/, (_, iso) => 'until ' + new Date(iso).toLocaleString());
+    error.response.data.message = localMessage;
     localStorage.removeItem('swish_token');
     localStorage.removeItem('swish_user');
     if (location.pathname !== '/login') {
-      sessionStorage.setItem('swish_status', message);
+      sessionStorage.setItem('swish_status', localMessage);
       location.replace('/login');
     }
   }

@@ -7,10 +7,10 @@ const { fields, publicUser } = require('../utils/publicUser');
 async function listPreferences(req, res) {
   const rows = await Preference.find({ owner: req.user._id }).populate({
     path: 'target', select: fields,
-    match: { isDisabled: { $ne: true }, role: { $ne: 'admin' },
+    match: { isEmailVerified: true, isDisabled: { $ne: true }, role: { $ne: 'admin' },
       $nor: [{ 'suspension.until': { $gt: new Date() } }] },
   });
-  res.json({ preferences: rows.filter(r => r.target).map(r => ({ kind: r.kind, ...publicUser(r.target) })) });
+  res.json({ preferences: rows.filter(r => r.target && (r.kind === 'block' || !req.visibility.excludes(r.target._id))).map(r => ({ kind: r.kind, ...publicUser(r.target) })) });
 }
 
 async function preference(req, res) {
@@ -48,14 +48,14 @@ async function manageMember(req, res) {
   const query = { _id: id, role: user.role };
   const { role, reason, until } = req.body || {};
   let update;
-  if (req.path.endsWith('/role')) {
+  if (req.path.toLowerCase().replace(/\/$/, '').endsWith('/role')) {
     if (!['student', 'faculty'].includes(role)) return res.status(400).json({ message: 'Select Student or Faculty.' });
     update = { $set: { role } };
   } else if (req.method === 'DELETE') {
     query['suspension.until'] = { $gt: new Date() };
     update = { $unset: { suspension: 1 } };
   } else {
-    const end = new Date(until);
+    const end = new Date(typeof until === 'string' ? until : NaN);
     if (typeof reason !== 'string' || !reason.trim() || reason.length > 300 ||
         typeof until !== 'string' || !/T.*(Z|[+-]\d\d:\d\d)$/.test(until) || !(end > new Date())) {
       return res.status(400).json({ message: 'Enter a reason (1–300 characters) and a future end time.' });

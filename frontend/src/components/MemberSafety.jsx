@@ -46,6 +46,7 @@ export function ManageMember({ member, reload }) {
   const [status, setStatus] = useState('');
   const [error, setError] = useState('');
   const s = member.suspension;
+  const feedback = 'account-feedback-' + member.id;
   async function save(action, data) {
     if (busy) return;
     setBusy(true);
@@ -60,7 +61,7 @@ export function ManageMember({ member, reload }) {
   }
   return <details className="member-safety">
     <summary>Manage {member.name}</summary>
-    <form onSubmit={e => { e.preventDefault(); save('role', { role: e.target.elements.role.value }); }}>
+    <form aria-describedby={feedback} onSubmit={e => { e.preventDefault(); save('role', { role: e.target.elements.role.value }); }}>
       <label>Member role<select name="role" required defaultValue={member.role}>
         <option value="">Choose role</option><option value="student">Student</option><option value="faculty">Faculty</option>
       </select></label>
@@ -78,7 +79,9 @@ export function ManageMember({ member, reload }) {
         <label>End (local time)<input name="until" type="datetime-local" required /></label>
         <button disabled={busy}>Suspend</button>
       </form>}
-    <p role="status">{busy ? 'Saving…' : status}</p>
-    {error && <p role="alert">{error}</p>}
+    <div id={feedback}>
+      <p role="status">{busy ? 'Saving…' : status}</p>
+      {error && <p role="alert">{error}</p>}
+    </div>
   </details>;
 }

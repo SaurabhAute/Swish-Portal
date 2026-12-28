@@ -14,7 +14,7 @@ test('Newsprint ' + slice + ' ' + engine, async (t) => {
     ).href
   );
   process.env.VITE_TURNSTILE_SITE_KEY = '';
-  const dist = require('path').resolve('frontend/node_modules/.ui-build-' + engine);
+  const dist = require('path').resolve('frontend/node_modules/.ui-build-' + engine + '-' + slice);
   await vite.build({ root: 'frontend', build: { outDir: dist }, logLevel: 'error' });
   const express = require('../backend/node_modules/express');
   const app = express();
@@ -117,6 +117,7 @@ test('Newsprint ' + slice + ' ' + engine, async (t) => {
     await go('/admin');
     const card = p.locator('.admin-users > div').filter({ hasText: 'Alice' }).first();
     await card.locator('summary').click();
+    await scan('member-controls');
     await card.locator('select').selectOption('faculty');
     await card.getByText('Save role').click();
     await card.getByText('Role: faculty').waitFor();
@@ -272,6 +273,7 @@ test('Newsprint ' + slice + ' ' + engine, async (t) => {
     await loc('.comment-item').waitFor();
     await p.getByRole('button', {name: 'Reply (0)'}).first().click();
     const response = p.getByLabel('Write a reply');
+    await scan('reply');
     await response.fill('Back after reconnecting');
     await p.context().setOffline(true);
     await p.getByLabel('Submit reply').click();
@@ -379,7 +381,13 @@ test('Newsprint ' + slice + ' ' + engine, async (t) => {
     await notices.getByLabel('Title').fill('New venue');
     await notices.getByText('Save announcement').click();
     await notices.getByText('Announcement updated.').waitFor();
+    await notices.getByText('New venue', { exact: true }).waitFor();
+    let release;
+    const pending = new Promise(resolve => { release = resolve; });
+    await p.route('**/api/announcements', async route => { await pending; await route.continue(); });
     await go('/dashboard');
+    await notices.getByText('Loading announcements…').waitFor();
+    release();
     await notices.getByText('<b>Library</b>').waitFor();
     await notices.getByText('New venue').waitFor();
     await go('/admin');

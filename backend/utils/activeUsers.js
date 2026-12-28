@@ -11,7 +11,7 @@ async function visibility(user) {
   const owner = user._id;
   const [hidden, preferences] = await Promise.all([
     User.distinct('_id', { $or: [
-      { isDisabled: true }, { 'suspension.until': { $gt: new Date() } },
+      { isEmailVerified: { $ne: true } }, { isDisabled: true }, { 'suspension.until': { $gt: new Date() } },
       ...(user.role === 'admin' ? [] : [{ role: 'admin' }]),
     ] }),
     Preference.find({ $or: [{ owner }, { target: owner, kind: 'block' }] }).lean(),
@@ -24,7 +24,7 @@ async function visibility(user) {
   const quiet = [...hidden, ...muted];
   const excluded = new Set(hidden.map(String));
   return {
-    hidden, quiet, muted, excludes: id => excluded.has(String(id)),
+    hidden, quiet, muted, excludes: id => excluded.has(String(id).toLowerCase()),
     people: { $nin: hidden }, feed: { $nin: quiet },
   };
 }

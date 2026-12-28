@@ -741,7 +741,7 @@ async function runTests() {
         method: 'POST',
         url: '/google',
         headers: { 'x-device-id': 'g-dev-1', 'user-agent': 'Chrome Windows' },
-        body: { accessToken: 'valid-access-token' },
+        body: { accessToken: 'valid-access-token', role: 'admin' },
       });
       assert.strictEqual(okGoogle.status, 200);
       assert.ok(okGoogle.body.token);

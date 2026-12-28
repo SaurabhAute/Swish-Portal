@@ -156,7 +156,7 @@ const CommentSection = ({ postId, isOpen, onCommentCountChange, parentId, onCanc
   return (
     <section className="comments-section" id={`comments-${parentId || postId}`} aria-label={parentId ? 'Replies' : 'Comments'}>
       {/* ── New Comment Form ─────────────────── */}
-      <form onSubmit={handleSubmit} className="comment-form">
+      <form aria-describedby={feedbackMsg.text ? "feedback-" + (parentId || postId) : undefined} onSubmit={handleSubmit} className="comment-form">
         <div className="comment-input-wrapper">
           <textarea
             value={text}
@@ -189,6 +189,7 @@ const CommentSection = ({ postId, isOpen, onCommentCountChange, parentId, onCanc
 
         {feedbackMsg.text && (
           <div
+            id={'feedback-' + (parentId || postId)}
             className={`comment-feedback-banner ${
               feedbackMsg.type === 'success' ? 'feedback-success' : 'feedback-error'
             }`}

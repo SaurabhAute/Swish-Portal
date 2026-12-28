@@ -54,6 +54,7 @@ test('mute is private and directional, block removes both follows and protects s
   assert.equal((await call(v,'users/preferences')).body.preferences.length,0);
   for (const [x,y,z] of [[u,v,item],[v,u,own]]) {
     await call(x,'users/' + y.id).expect(404);
+    await call(x,'users/' + y.id.toUpperCase() + '/follow','post').expect(404);
     await call(x,'users/' + y.id + '/follow','post').expect(404);
     await call(x,'posts/' + z.id + '/like','post').expect(404);
     await call(x,'posts/' + z.id + '/comments','post').send({text:'no'}).expect(404);

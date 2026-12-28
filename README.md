@@ -8,9 +8,9 @@ Swish is a private social sharing platform built for campus communities.
 
 - **Monorepo**:
   - `backend/` — Express + Mongoose (MongoDB Atlas), JWT authentication, Cloudinary + Multer for media uploads.
-  - `frontend/` — React 19 + Vite, React Router 7, Axios API service layer, custom dark theme vanilla CSS.
+  - `frontend/` — React 19 + Vite, React Router 7, Axios API service layer, Newsprint CSS.
 - **Authentication**: JWT Bearer token attached via Axios request interceptor (`swish_token` key in `localStorage`). Verified on backend with `verifyToken` middleware, attaching populated user document (`req.user`).
-- **Role Guards**: `requireRole('admin', 'moderator')` middleware for administrative actions.
+- **Role Guards**: `requireRole('admin')` middleware for administrative actions.
 
 ---
 
@@ -24,7 +24,7 @@ Swish is a private social sharing platform built for campus communities.
   _id: ObjectId,
   email: String,              // Required, unique, lowercase, trimmed
   passwordHash: String,       // Required, bcrypt (12 salt rounds), stripped in toJSON()
-  role: String,               // 'user' | 'admin' | 'moderator', default: 'user'
+  role: String,               // 'user' | 'student' | 'faculty' | 'admin' | 'moderator', default: 'user'
   isDisabled: Boolean,        // Admin moderation flag, default: false
   verificationMethod: String, // 'domain' | 'invite_code' | 'seed', default: 'domain'
   profile: {
@@ -114,7 +114,7 @@ Public sign-up always creates a standard `user` account. To create or promote an
 {
   _id: ObjectId,              // Auto-generated primary key
   authorId: ObjectId,         // Ref: 'User', indexed, taken strictly from req.user
-  imageUrl: String,           // Full secure Cloudinary URL
+  imageUrl: String,           // Protected media path or legacy URL
   imagePublicId: String,      // Cloudinary public ID for asset management & deletion
   caption: String,            // Trimmed string, max 500 characters, default: ''
   likes: [ObjectId],          // Array of User ObjectIds who liked the post, default: []
@@ -158,8 +158,7 @@ All endpoints below require authentication header: `Authorization: Bearer <token
       "name": "Jane Doe",
       "profilePhotoUrl": "https://res.cloudinary.com/demo/image/upload/v1/avatar.jpg"
     },
-    "imageUrl": "https://res.cloudinary.com/demo/image/upload/v1/swish/posts/photo.jpg",
-    "imagePublicId": "swish/posts/photo",
+    "imageUrl": "/media/posts/6724f8d231bc00192a54b370",
     "caption": "Campus library during golden hour ✨",
     "likeCount": 0,
     "likedByMe": false,
@@ -182,8 +181,7 @@ All endpoints below require authentication header: `Authorization: Bearer <token
         "name": "Jane Doe",
         "profilePhotoUrl": "https://res.cloudinary.com/demo/image/upload/v1/avatar.jpg"
       },
-      "imageUrl": "https://res.cloudinary.com/demo/image/upload/v1/swish/posts/photo.jpg",
-      "imagePublicId": "swish/posts/photo",
+      "imageUrl": "/media/posts/6724f8d231bc00192a54b370",
       "caption": "Campus library during golden hour ✨",
       "likeCount": 0,
       "likedByMe": false,
@@ -240,7 +238,7 @@ The Engagement slice adds interactive likes (FR-05, AC-03), threaded comments wi
 Post objects returned by `getFeed`, `getUserPosts`, and `createPost` are additively enriched:
 - `likeCount` (`Number`) — Total likes on the post.
 - `likedByMe` (`Boolean`) — Whether the requesting authenticated user has liked this post.
-- `commentCount` (`Number`) — Current comment count cache.
+- `commentCount` (`Number`) — Visible top-level comments and replies.
 - Raw liker IDs array (`likes`) is strictly suppressed from client payloads.
 
 #### Extended Profile Response Shape
@@ -357,8 +355,7 @@ All endpoints require authentication header: `Authorization: Bearer <token>`. Er
     {
       "id": "6724f8d231bc00192a54b370",
       "name": "Jane Doe",
-      "profilePhotoUrl": "https://res.cloudinary.com/demo/image/upload/v1/avatar.jpg",
-      "role": "user"
+      "profilePhotoUrl": "https://res.cloudinary.com/demo/image/upload/v1/avatar.jpg"
     }
   ],
   "total": 1,
@@ -380,7 +377,7 @@ JWT_SECRET=your_jwt_secret_here
 JWT_EXPIRES_IN=7d
 PORT=5000
 FRONTEND_URL=http://localhost:5173
-ALLOWED_EMAIL_DOMAINS=campus.edu
+ALLOWED_EMAIL_DOMAINS=campus.example
 
 # Cloudinary credentials (required for image uploads)
 CLOUDINARY_CLOUD_NAME=your_cloud_name
@@ -419,7 +416,7 @@ npm run build      # Production build check
 
 ## Run 1 security and moderation
 
-Public users expose `id`, `name`, `avatar`, `bio` and `role`. Profile and Explore responses can add follow counts and state. Author and sender summaries keep `profilePhotoUrl` for compatibility. Your own profile retains contact fields. Discovery searches literal first and last names, caps pages at 50 users and excludes disabled accounts.
+Public users expose `id`, `name`, `avatar` and `bio`. Profile and Explore responses can add follow counts and state. Author and sender summaries keep `profilePhotoUrl` for compatibility. Your own profile retains contact fields. Discovery searches literal first and last names, caps pages at 50 users and excludes disabled accounts.
 
 Helmet sets response headers. JSON and form bodies have a 100 KB limit. Profile updates via PUT on `/api/users/profile` and `/api/users/me` accept up to 4 MB, including base64 avatars subject to existing image validation.
 
@@ -428,3 +425,39 @@ Report a post once with `spam`, `harassment`, `inappropriate` or `other` and up 
 ### Local checks
 
 Run `npm ci` in each app directory. In `backend`, run `npm test` for every suite. In `frontend`, run `npm run lint` and `npm run build`. Integration tests use Supertest and temporary MongoDB with dummy credentials and mocked external services. No .env or Atlas connection is required. The first run may download a MongoDB binary.
+
+## Run 3 • Member safety and campus notices
+
+The public landing page remains at `/`. Signed-in visitors and the navigation logo go to `/dashboard`. The login, registration and forgot-password pages share an optional animated globe. Its dot grid is sampled from Natural Earth 1:110m land via world-atlas. No map service is required.
+
+### Member access
+
+Set `NODE_ENV=production` and configure `ALLOWED_EMAIL_DOMAINS=campus.example` with the institution's approved domains substituted. The default CampusSettings document takes precedence, including an empty list. Check `GET /api/admin/campus-settings` before deployment. Production ignores wildcard entries and rejects wildcard updates. Restrict admin-issued, limited-use invites to authorized campus members. Both local admission paths still require email verification. Google requires a verified identity and campus admission for new accounts.
+
+Registration and Google create generic `user` members. Existing members keep that role until an administrator confirms Student or Faculty status. Both have identical member access. Only `admin` grants access to administrative endpoints. Profile edits and sign-up inputs cannot grant roles. Public summaries omit roles. Self-authentication still supplies the role for navigation.
+
+Protected requests check the current account every time. Disabling or suspending an account hides its profile, posts, comments, replies, engagement and notifications. Admin accounts and their contributions are hidden from regular members. Moderation tools retain access. A suspension expires at its UTC end instant or when lifted. Neither action clears an independent disable, block or moderation decision.
+
+### API additions
+
+All paths below use the `/api` prefix and a verified member's bearer token. Administrative writes require an admin.
+
+| Method and path | Behavior |
+| --- | --- |
+| GET /users/preferences | Private list under Profile → Security |
+| PUT or DELETE /users/preferences/:kind/:id | Set or clear `block` or `mute`. Blocking removes both follows permanently. Muting suppresses feed content, discussion and alerts in one direction while retaining profile access. |
+| PUT /admin/users/:id/role | Assign `student` or `faculty` in the role field |
+| PUT or DELETE /admin/users/:id/suspension | Set with reason and future ISO timestamp `until` including timezone, or lift early. The admin directory shows local time. PATCH /admin/users/:id/status remains the indefinite switch. |
+| POST or GET /posts/:postId/comments | Optional `parentId` in body or query selects one reply level. Omit for roots. Use limit and cursor. The visible count includes replies. Hidden or removed roots hide their replies. |
+| GET /announcements | Read published campus notices under official attribution |
+| POST /admin/announcements | Publish plain text with title up to 100 characters and body up to 2,000 |
+| PATCH or DELETE /admin/announcements/:id | Edit or remove. Send the current `__v` as `version` to detect a stale edit. |
+| GET /media/posts/:id | Retrieve protected WebP with a bearer token. Responses use private, no-store caching. |
+
+Clients reuse the same optional `requestId` for a retried post, comment, reply or announcement creation. Generate a fresh UUID for a new submission. Top-level comments keep the existing post alert. Replies have no additional alert because existing notifications cannot link to an individual thread.
+
+### Image delivery and deployment
+
+Install backend dependencies including Sharp's platform binaries. Keep Cloudinary credentials server-side and enable authenticated image delivery. Multer accepts post JPEG, PNG and WebP up to 5 MiB. Avatars accept these formats and still GIF up to 2 MiB. The decoder checks format, complete bytes and a 20 megapixel ceiling, then strips metadata by re-encoding. New avatars are WebP data in protected profile responses. New post files use Cloudinary authenticated storage. The backend fetches a signed resource and returns bytes to authorized clients. Keep the frontend API base pointed at the backend including `/api`.
+
+Existing public URLs retain their prior exposure. See HANDOFF.md for migration and verification. Run `npm ci` in each app, then `npm test` in backend and `npm run lint` and `npm run build` in frontend. Run `node tests/newsprint.cjs all chromium` and `node tests/newsprint.cjs safety chromium` at the repository root after the browser setup in HANDOFF.md.

@@ -204,6 +204,7 @@ const verifyEmail = async (req, res) => {
       return res.status(400).json({ message: INVALID_OTP_MESSAGE });
     }
 
+    if (user.isDisabled) return res.status(403).json({ message: 'Your account has been disabled.' });
     const { deviceHash, deviceLabel } = getDeviceInfo(req);
     user.isEmailVerified = true;
     user.emailOtpHash = undefined;
@@ -401,6 +402,7 @@ const googleLogin = async (req, res) => {
     let user = await User.findOne({ email });
 
     if (user) {
+      if (suspensionMessage(user)) return res.status(403).json({ message: suspensionMessage(user) });
       if (user.isDisabled) {
         return res.status(403).json({
           message: 'Your account has been disabled. Please contact the administrator.',
@@ -668,13 +670,14 @@ const resetPassword = async (req, res) => {
       return res.status(400).json({ message: 'Invalid or expired password reset token' });
     }
 
+    if (user.isDisabled) return res.status(403).json({ message: 'Your account has been disabled.' });
+    if (suspensionMessage(user)) return res.status(403).json({ message: suspensionMessage(user) });
     user.passwordHash = password;
     user.resetPasswordToken = undefined;
     user.resetPasswordExpire = undefined;
     user.trustedDevices = []; // Forget all trusted devices on password reset
     await user.save();
 
-    if (suspensionMessage(user)) return res.status(403).json({ message: suspensionMessage(user) });
     const authToken = generateToken(user._id, user.role);
 
     return res.status(200).json({
