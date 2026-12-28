@@ -141,7 +141,7 @@ const Login = () => {
   return (
     <div className="auth-layout">
       {/* Left Branding — Desktop only */}
-      <SwishLogo />
+      <SwishLogo globe />
 
       {/* Right Auth Content */}
       <main id="main-content" className="auth-content">
