@@ -7,7 +7,6 @@ const Post = require('../models/Post');
 const User = require('../models/User');
 const CampusSettings = require('../models/CampusSettings');
 const InviteCode = require('../models/InviteCode');
-const verifyToken = require('../middleware/verifyToken');
 const {
   normalizeDomain,
   isValidDomain,
@@ -241,7 +240,7 @@ const getAllUsers = async (req, res) => {
 
     const [users, total] = await Promise.all([
       User.find(query)
-        .select(fields + ' isDisabled')
+        .select(fields + ' isDisabled suspension')
         .sort({ createdAt: -1 })
         .skip((parsedPage - 1) * parsedLimit)
         .limit(parsedLimit),
@@ -254,7 +253,7 @@ const getAllUsers = async (req, res) => {
       total,
       page: parsedPage,
       pages: Math.ceil(total / parsedLimit),
-      users: users.map(user => ({ ...publicUser(user), isDisabled: user.isDisabled })),
+      users: users.map(user => ({ ...publicUser(user), role: user.role, suspension: user.suspension?.until > new Date() ? user.suspension : null, isDisabled: user.isDisabled })),
     });
   } catch (error) {
     console.error('admin getAllUsers error:', error.message);
@@ -307,7 +306,6 @@ const updateUserStatus = async (req, res) => {
 
     user.isDisabled = isDisabled;
     await user.save();
-    verifyToken.invalidateUserCache(user._id);
 
     return res.status(200).json({
       success: true,
@@ -349,7 +347,7 @@ const updateCampusSettings = async (req, res) => {
   try {
     const { allowedDomains } = req.body;
 
-    if (!Array.isArray(allowedDomains)) {
+    if (!Array.isArray(allowedDomains) || allowedDomains.some(d => !normalizeDomain(d))) {
       return res.status(400).json({
         message: 'allowedDomains must be an array of domain strings',
       });

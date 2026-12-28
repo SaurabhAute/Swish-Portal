@@ -44,7 +44,7 @@ const ForgotPassword = () => {
   return (
     <div className="auth-layout">
       {/* Left Branding */}
-      <SwishLogo />
+      <SwishLogo globe />
 
       {/* Right Content */}
       <main id="main-content" className="auth-content">

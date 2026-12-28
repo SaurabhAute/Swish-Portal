@@ -1,6 +1,9 @@
+import PostImage from '../components/PostImage';
 import React, { useCallback, useEffect, useState } from 'react';
 import { adminService } from '../services/api';
 import '../styles/moderation.css';
+import { ManageMember } from '../components/MemberSafety';
+import Announcements from '../components/Announcements';
 import Navbar from '../components/Navbar';
 
 const AdminDashboard = () => {
@@ -277,6 +280,7 @@ const AdminDashboard = () => {
         </div>
 
         {/* User Management Section */}
+        <Announcements editor />
         <h2>User Management</h2>
 
         <div>
@@ -317,8 +321,9 @@ const AdminDashboard = () => {
 
                   <p>Role: {user.role}</p>
 
-                  <p>Status: {user.isDisabled ? 'Disabled' : 'Active'}</p>
+                  <p>Status: {user.isDisabled ? 'Disabled' : user.suspension ? 'Suspended' : 'Active'}</p>
 
+                  {user.role !== 'admin' && <ManageMember member={user} reload={() => loadUsers(directory.query, directory.page)} />}
                   {user.role !== 'admin' && (
                     <button
                       onClick={() => handleUserStatus(user.id, user.isDisabled)}
@@ -369,7 +374,7 @@ const AdminDashboard = () => {
             {!removed.posts.length && <p>No removed posts.</p>}
             {removed.posts.map((item) => (
               <article key={item._id}>
-                <img src={item.imageUrl} alt="Removed post" />
+                <PostImage src={item.imageUrl} alt="Removed post" />
                 <p>{item.caption}</p>
                 {item.removedAt && <p>{new Date(item.removedAt).toLocaleString()}</p>}
                 {item.removalReason && <p>{item.removalReason}</p>}
@@ -474,7 +479,7 @@ const AdminDashboard = () => {
                           <strong>Caption:</strong> {post.caption || 'No caption'}
                         </p>
 
-                        <img src={post.imageUrl} alt="Reported post" />
+                        <PostImage src={post.imageUrl} alt="Reported post" />
 
                         {!post.isRemoved && (
                           <div>

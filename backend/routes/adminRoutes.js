@@ -25,6 +25,10 @@ const {
 router.use(verifyToken);
 router.use(requireRole('admin'));
 
+const { publish } = require('../controllers/announcementController');
+router.post('/announcements', publish);
+router.route('/announcements/:id').patch(publish).delete(publish);
+
 // Get dashboard statistics
 router.get('/stats', getDashboardStats);
 
@@ -38,6 +42,10 @@ router.get('/posts/removed', getRemovedPosts);
 
 // Update report status
 router.patch('/reports/:id/status', updateReportStatus);
+
+const { manageMember } = require('../controllers/safetyController');
+router.route('/users/:id/suspension').put(manageMember).delete(manageMember);
+router.put('/users/:id/role', manageMember);
 
 // Admin user management
 router.get('/users', getAllUsers);

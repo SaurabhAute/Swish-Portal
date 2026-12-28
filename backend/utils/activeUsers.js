@@ -1,5 +1,46 @@
-function activeUserFilter() {
-  return { isDisabled: { $ne: true } };
+const User = require('../models/User');
+const Preference = require('../models/Preference');
+const Comment = require('../models/Comment');
+
+function suspensionMessage(user) {
+  const s = user?.suspension;
+  if (s?.until > new Date()) return 'Account suspended until ' + s.until.toISOString() + '. Reason: ' + s.reason;
 }
 
-module.exports = { activeUserFilter };
+async function visibility(user) {
+  const owner = user._id;
+  const [hidden, preferences] = await Promise.all([
+    User.distinct('_id', { $or: [
+      { isEmailVerified: { $ne: true } }, { isDisabled: true }, { 'suspension.until': { $gt: new Date() } },
+      ...(user.role === 'admin' ? [] : [{ role: 'admin' }]),
+    ] }),
+    Preference.find({ $or: [{ owner }, { target: owner, kind: 'block' }] }).lean(),
+  ]);
+  const muted = [];
+  for (const row of preferences) {
+    if (row.kind === 'mute') muted.push(row.target);
+    else hidden.push(String(row.owner) === String(owner) ? row.target : row.owner);
+  }
+  const quiet = [...hidden, ...muted];
+  const excluded = new Set(hidden.map(String));
+  return {
+    hidden, quiet, muted, excludes: id => excluded.has(String(id).toLowerCase()),
+    people: { $nin: hidden }, feed: { $nin: quiet },
+  };
+}
+
+async function engagement(posts, policy) {
+  if (!policy || !posts.length) return;
+  const visible = { postId: { $in: posts.map(p => p._id) }, authorId: policy.feed, isRemoved: { $ne: true } };
+  const parents = await Comment.distinct('_id', { ...visible, parentId: null });
+  const counts = await Comment.aggregate([
+    { $match: { ...visible, $or: [{ parentId: null }, { parentId: { $in: parents } }] } },
+    { $group: { _id: '$postId', total: { $sum: 1 } } },
+  ]);
+  const totals = new Map(counts.map(c => [String(c._id), c.total]));
+  for (const post of posts) {
+    post.likes = (post.likes || []).filter(id => !policy.excludes(id));
+    post.commentCount = totals.get(String(post._id)) || 0;
+  }
+}
+module.exports = { visibility, suspensionMessage, engagement };

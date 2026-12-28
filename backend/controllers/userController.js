@@ -1,9 +1,7 @@
-const { activeUserFilter } = require('../utils/activeUsers');
 const { fields, publicUser, nameFilter, userLimit } = require('../utils/publicUser');
 const mongoose = require('mongoose');
 const User = require('../models/User');
 const Follow = require('../models/Follow');
-const verifyToken = require('../middleware/verifyToken');
 
 // @desc    Get current user profile
 // @route   GET /api/users/profile, GET /api/users/me
@@ -12,13 +10,13 @@ const getUserProfile = async (req, res) => {
   try {
     const userId = req.user._id || req.user.id;
     const user = await User.findById(userId);
-    if (!user) {
+    if (!user || req.visibility?.excludes(user._id)) {
       return res.status(404).json({ message: 'User not found' });
     }
 
     const [followersCount, followingCount] = await Promise.all([
-      Follow.countDocuments({ followingId: user._id }),
-      Follow.countDocuments({ followerId: user._id }),
+      Follow.countDocuments({ followingId: user._id, ...(req.visibility && { followerId: req.visibility.people }) }),
+      Follow.countDocuments({ followerId: user._id, ...(req.visibility && { followingId: req.visibility.people }) }),
     ]);
 
     const userObj = user.toJSON();
@@ -38,29 +36,28 @@ const getUserProfile = async (req, res) => {
 const updateUserProfile = async (req, res) => {
   try {
     const user = await User.findById(req.user.id);
-    if (!user) {
+    if (!user || req.visibility?.excludes(user._id)) {
       return res.status(404).json({ message: 'User not found' });
     }
 
-    const { firstName, lastName, bio, avatar, phone } = req.body;
+    const { firstName, lastName, bio, phone } = req.body;
+    let { avatar } = req.body;
 
     // Validate bio length
     if (bio && bio.length > 500) {
       return res.status(400).json({ message: 'Bio cannot exceed 500 characters' });
     }
 
-    // Avatar validation (NFR-03)
-    if (avatar) {
-      if (avatar.startsWith('data:image/')) {
-        const matches = avatar.match(/^data:image\/(jpeg|png|webp|gif);base64,/);
-        if (!matches) {
-          return res.status(400).json({ message: 'Only JPEG, PNG, WebP, and GIF images are allowed' });
-        }
-        if (avatar.length > 3 * 1024 * 1024) {
-          return res.status(400).json({ message: 'Image size should be under 2MB' });
-        }
-      } else if (!avatar.startsWith('http://') && !avatar.startsWith('https://')) {
-        return res.status(400).json({ message: 'Invalid photo URL format' });
+    if (avatar !== undefined && avatar !== '' && avatar !== user.profile?.avatar) {
+      const match = typeof avatar === 'string' && /^data:(image\/(?:jpeg|png|webp|gif));base64,([A-Za-z0-9+/]+={0,2})$/.exec(avatar);
+      if (!match) return res.status(400).json({ message: 'Only JPEG, PNG, WebP, and GIF files are allowed.' });
+      const input = Buffer.from(match[2], 'base64');
+      if (input.length > 2 * 1024 * 1024) return res.status(400).json({ message: 'Maximum avatar size is 2 MB.' });
+      try {
+        const output = await require('../utils/images').normalize(input, match[1], true);
+        avatar = 'data:image/webp;base64,' + output.toString('base64');
+      } catch {
+        return res.status(400).json({ message: 'Choose a valid still image matching its file type.' });
       }
     }
 
@@ -82,7 +79,6 @@ const updateUserProfile = async (req, res) => {
     }
 
     const updatedUser = await user.save();
-    verifyToken.invalidateUserCache(req.user.id || req.user._id);
 
     res.status(200).json({
       success: true,
@@ -101,12 +97,11 @@ const updateUserProfile = async (req, res) => {
 const deleteUserProfile = async (req, res) => {
   try {
     const user = await User.findById(req.user.id);
-    if (!user) {
+    if (!user || req.visibility?.excludes(user._id)) {
       return res.status(404).json({ message: 'User not found' });
     }
 
     await User.findByIdAndDelete(req.user.id);
-    verifyToken.invalidateUserCache(req.user.id || req.user._id);
 
     res.status(200).json({
       success: true,
@@ -128,7 +123,7 @@ const getUserById = async (req, res) => {
     }
 
     const user = await User.findById(req.params.id).select('-resetPasswordToken -resetPasswordExpire');
-    if (!user) {
+    if (!user || req.visibility?.excludes(user._id)) {
       return res.status(404).json({ message: 'User not found' });
     }
 
@@ -137,8 +132,8 @@ const getUserById = async (req, res) => {
     const isOwn = Boolean(currentUserIdStr && currentUserIdStr === user._id.toString());
 
     const [followersCount, followingCount, isFollowingDoc] = await Promise.all([
-      Follow.countDocuments({ followingId: user._id }),
-      Follow.countDocuments({ followerId: user._id }),
+      Follow.countDocuments({ followingId: user._id, ...(req.visibility && { followerId: req.visibility.people }) }),
+      Follow.countDocuments({ followerId: user._id, ...(req.visibility && { followingId: req.visibility.people }) }),
       currentUserId && !isOwn
         ? Follow.findOne({ followerId: currentUserId, followingId: user._id })
         : null,
@@ -171,7 +166,7 @@ const getUserById = async (req, res) => {
 const getAllUsers = async (req, res) => {
   try {
     const { search, limit = 20, page = 1 } = req.query;
-    const query = { ...activeUserFilter(), ...nameFilter(search) };
+    const query = { _id: req.visibility.people, ...nameFilter(search) };
 
     const parsedLimit = userLimit(limit);
     const parsedPage = Math.max(1, parseInt(page, 10) || 1);

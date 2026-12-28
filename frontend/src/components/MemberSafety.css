@@ -1,0 +1,11 @@
+.member-safety { margin-block: 1rem; overflow-wrap: anywhere; }
+.member-safety summary { cursor: pointer; font-weight: 700; }
+.member-safety form { display: grid; gap: .6rem; margin: 1rem 0; }
+.member-safety :is(input, select, textarea) { display: block; width: 100%; min-width: 0; padding: .6rem; border: 1px solid var(--border); background: var(--card); color: var(--ink); font: inherit; }
+.member-safety button { padding: .55rem 1rem; background: var(--ink); color: var(--card); border-radius: 2rem; margin: .25rem; cursor: pointer; }
+.member-safety [role=alert] { color: var(--accent); }
+
+.campus-notices { border-block: 1px solid var(--ink); padding: 1rem 0; }
+.campus-notices h2 { font: 800 1.25rem var(--display); }
+.campus-notices article { margin-top: .75rem; background: var(--card); padding: 1rem; border-left: 4px solid var(--red); }
+.campus-notices small { color: var(--muted); }

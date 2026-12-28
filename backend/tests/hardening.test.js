@@ -14,7 +14,7 @@ test('only profile PUT accepts larger JSON and form payloads', async () => {
     await api.post('/api/users/profile').type(type).send({ avatar }).expect(413);
     for (const path of ['users/profile', 'users/me']) {
       await api.put('/api/' + path).type(type).send({ avatar }).expect(401);
-      await call(user, path, 'put').type(type).send({ avatar }).expect(200);
+      await call(user, path, 'put').type(type).send({ avatar }).expect(400);
       await call(user, path, 'put').type(type).send({ avatar: 'A'.repeat(4194304) }).expect(413);
     }
   }

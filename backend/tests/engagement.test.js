@@ -556,7 +556,7 @@ async function runTests() {
       await getComments(req, res);
       assert.strictEqual(status, 200);
       assert.deepStrictEqual(capturedQuery.isRemoved, { $ne: true });
-      assert.deepStrictEqual(capturedSort, { createdAt: 1 }, 'Comments must be sorted oldest first');
+      assert.deepStrictEqual(capturedSort, { createdAt: 1, _id: 1 }, 'Comments must be sorted oldest first');
       assert.strictEqual(body.comments.length, 1);
       assert.strictEqual(body.hasMore, false);
       assert.strictEqual(body.comments[0].text, 'First comment!');
@@ -921,7 +921,7 @@ async function runTests() {
       const followerSummary = body.users[0];
       assert.strictEqual(followerSummary.name, 'Sam Student');
       assert.strictEqual(followerSummary.profilePhotoUrl, 'https://avatar.png');
-      assert.strictEqual(followerSummary.role, 'user');
+      assert.strictEqual(followerSummary.role, undefined);
       assert.strictEqual(followerSummary.email, undefined, 'Followers list must NOT expose emails');
       assert.strictEqual(followerSummary.passwordHash, undefined, 'Followers list must NOT expose passwords');
     } finally {

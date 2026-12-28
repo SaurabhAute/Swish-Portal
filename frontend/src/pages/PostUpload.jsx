@@ -9,6 +9,7 @@ const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 
 const PostUpload = () => {
   const navigate = useNavigate();
+  const request = useRef(null);
   const fileInputRef = useRef(null);
 
   const [imageFile, setImageFile] = useState(null);
@@ -80,7 +81,10 @@ const PostUpload = () => {
     setLoading(true);
 
     try {
-      await postService.createPost(imageFile, caption);
+      if (request.current?.image !== imageFile || request.current.caption !== caption) {
+        request.current = { image: imageFile, caption, id: crypto.randomUUID() };
+      }
+      await postService.createPost(imageFile, caption, request.current.id);
       setSuccess('Post created successfully! Redirecting to feed…');
     } catch (err) {
       setError(err.response?.data?.message || 'Failed to create post. Please try again.');

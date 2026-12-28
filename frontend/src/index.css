@@ -901,3 +901,12 @@ input.explore-search-input:not([type='radio']) {
   overflow: hidden;
   white-space: nowrap;
 }
+
+.comment-bubble .comments-section {
+  margin: .6rem 0 0;
+  padding: .5rem 0 .5rem .65rem;
+  border-left: 2px solid var(--line);
+  min-width: 0;
+}
+.comment-bubble .comment-form-footer { flex-wrap: wrap; gap: .5rem; }
+.comment-bubble .comment-bubble-header { flex-wrap: wrap; }

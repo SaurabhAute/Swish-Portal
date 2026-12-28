@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
+import SwishGlobe from './SwishGlobe';
 
-export default function SwishLogo() {
+export default function SwishLogo({ globe = false }) {
   return (
     <>
       <a href="#main-content" className="skip-link">
@@ -10,7 +11,7 @@ export default function SwishLogo() {
         <Link to="/" aria-label="Swish home">
           SW<span>I</span>SH
         </Link>
-        <img src="/sunset.svg" alt="" />
+        {globe ? <SwishGlobe /> : <img src="/sunset.svg" alt="" />}
         <small>Connect. Create. Share.</small>
       </header>
     </>

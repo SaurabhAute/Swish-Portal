@@ -388,7 +388,7 @@ async function runTests() {
       assert.strictEqual(status1, 400);
       assert.ok(body1.message.includes('Only JPEG, PNG, WebP, and GIF'));
 
-      // 2. Valid URL accepted
+      // 2. A new arbitrary external avatar URL is not a validated upload
       const reqValidUrl = {
         user: { id: new mongoose.Types.ObjectId().toString() },
         body: { avatar: 'https://example.com/avatar.jpg', firstName: 'John' },
@@ -399,7 +399,7 @@ async function runTests() {
         json() { return this; },
       };
       await updateUserProfile(reqValidUrl, res2);
-      assert.strictEqual(status2, 200);
+      assert.strictEqual(status2, 400);
     } finally {
       User.findById = originalFindById;
     }

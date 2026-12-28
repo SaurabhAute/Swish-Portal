@@ -41,6 +41,31 @@ api.interceptors.request.use(
   }
 );
 
+api.interceptors.response.use(response => response, error => {
+  const message = error.response?.data?.message || '';
+  if (error.response?.status === 403 && /^(Your account has been disabled|Account suspended until)/.test(message)) {
+    const localMessage = message.replace(/until (\d{4}-\d\d-\d\dT[\d:.]+Z)/, (_, iso) => 'until ' + new Date(iso).toLocaleString());
+    error.response.data.message = localMessage;
+    localStorage.removeItem('swish_token');
+    localStorage.removeItem('swish_user');
+    if (location.pathname !== '/login') {
+      sessionStorage.setItem('swish_status', localMessage);
+      location.replace('/login');
+    }
+  }
+  return Promise.reject(error);
+});
+
+export const safety = {
+  preferences: async () => (await api.get('/users/preferences')).data.preferences,
+  change: (id, kind, remove) => api.request({
+    url: '/users/preferences/' + kind + '/' + id, method: remove ? 'delete' : 'put',
+  }),
+  manage: (id, action, data) => api.request({
+    url: '/admin/users/' + id + '/' + action, method: data ? 'put' : 'delete', data,
+  }),
+};
+
 export const authService = {
   register: async (userData) => {
     const response = await api.post('/auth/register', userData);
@@ -137,9 +162,10 @@ export const postService = {
    * @param {string} caption - Optional caption text
    * @returns {Promise<object>} - { message, post }
    */
-  createPost: async (imageFile, caption = '') => {
+  createPost: async (imageFile, caption = '', requestId) => {
     const formData = new FormData();
     formData.append('image', imageFile);
+    if (requestId) formData.append('requestId', requestId);
     formData.append('caption', caption);
 
     const response = await api.post('/posts', formData, {
@@ -233,8 +259,8 @@ export const getComments = async (postId, params = {}) => {
   return response.data;
 };
 
-export const addComment = async (postId, text) => {
-  const response = await api.post(`/posts/${postId}/comments`, { text });
+export const addComment = async (postId, text, parentId, requestId) => {
+  const response = await api.post(`/posts/${postId}/comments`, { text, parentId, requestId });
   return response.data;
 };
 
@@ -397,3 +423,17 @@ export const notificationService = {
 };
 
 
+
+export const announcements = {
+  list: async () => (await api.get('/announcements')).data.announcements,
+  save: async ({ _id, __v, title, body, requestId }, remove) => (await api.request({
+    url: '/admin/announcements' + (_id ? '/' + _id : ''),
+    method: remove ? 'delete' : _id ? 'patch' : 'post',
+    data: { title, body, version: __v, requestId },
+  })).data,
+};
+
+export async function loadMedia(path, signal) {
+  const response = await api.get(path, { responseType: 'blob', signal });
+  return URL.createObjectURL(response.data);
+}

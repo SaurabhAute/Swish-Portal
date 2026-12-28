@@ -3,6 +3,7 @@ import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/useAuth';
 import { postService } from '../services/api';
 import PostCard from '../components/PostCard';
+import Announcements from '../components/Announcements';
 import Navbar from '../components/Navbar';
 import { ArrowUpRight, Camera } from 'lucide-react';
 import '../styles/feed-edition.css';
@@ -103,6 +104,7 @@ const Feed = () => {
           </Link>
         </header>
         <p className="edition-notice" role="status">{notice}</p>
+        <Announcements />
         <div className="feed-create-cta">
           <div className="feed-cta-left">
             {user?.profile?.avatar ? (

@@ -1,3 +1,4 @@
+import PostImage from '../components/PostImage';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../context/useAuth';
@@ -182,7 +183,7 @@ const PostCard = ({ post, onDelete }) => {
       {deleteError && <p role="alert">{deleteError}</p>}
       {/* ── Post Image ─────────────────────────── */}
       <div className="post-image-container">
-        <img
+        <PostImage
           src={post.imageUrl}
           alt={post.caption ? `Post: ${post.caption.slice(0, 80)}` : `Photo by ${authorName}`}
           className="post-image"
