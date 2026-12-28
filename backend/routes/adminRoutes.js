@@ -25,6 +25,10 @@ const {
 router.use(verifyToken);
 router.use(requireRole('admin'));
 
+const { publish } = require('../controllers/announcementController');
+router.post('/announcements', publish);
+router.route('/announcements/:id').patch(publish).delete(publish);
+
 // Get dashboard statistics
 router.get('/stats', getDashboardStats);
 

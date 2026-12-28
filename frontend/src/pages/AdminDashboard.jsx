@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { adminService } from '../services/api';
 import '../styles/moderation.css';
 import { ManageMember } from '../components/MemberSafety';
+import Announcements from '../components/Announcements';
 import Navbar from '../components/Navbar';
 
 const AdminDashboard = () => {
@@ -278,6 +279,7 @@ const AdminDashboard = () => {
         </div>
 
         {/* User Management Section */}
+        <Announcements editor />
         <h2>User Management</h2>
 
         <div>

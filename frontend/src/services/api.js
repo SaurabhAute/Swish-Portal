@@ -420,3 +420,12 @@ export const notificationService = {
 };
 
 
+
+export const announcements = {
+  list: async () => (await api.get('/announcements')).data.announcements,
+  save: async ({ _id, __v, title, body, requestId }, remove) => (await api.request({
+    url: '/admin/announcements' + (_id ? '/' + _id : ''),
+    method: remove ? 'delete' : _id ? 'patch' : 'post',
+    data: { title, body, version: __v, requestId },
+  })).data,
+};

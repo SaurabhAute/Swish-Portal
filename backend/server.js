@@ -55,6 +55,8 @@ app.use('/api/reports', require('./routes/reportRoutes'));
 app.use('/api/admin', require('./routes/adminRoutes'));
 app.use('/api/notifications', require('./routes/notificationRoutes'));
 
+app.get('/api/announcements', require('./middleware/verifyToken'), require('./controllers/announcementController').list);
+
 // Health check
 app.get('/api/health', (req, res) => {
   res.status(200).json({ status: 'ok', timestamp: new Date().toISOString() });
