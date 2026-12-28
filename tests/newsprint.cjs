@@ -270,6 +270,18 @@ test('Newsprint ' + slice + ' ' + engine, async (t) => {
     await p.fill('.comment-textarea', 'Love this light!');
     await click('.btn-submit-comment');
     await loc('.comment-item').waitFor();
+    await p.getByRole('button', {name: 'Reply (0)'}).first().click();
+    const response = p.getByLabel('Write a reply');
+    await response.fill('Back after reconnecting');
+    await p.context().setOffline(true);
+    await p.getByLabel('Submit reply').click();
+    await loc('.comment-feedback-banner[role=alert]').waitFor();
+    assert.equal(await response.inputValue(), 'Back after reconnecting');
+    await p.context().setOffline(false);
+    await p.getByLabel('Submit reply').click();
+    await p.getByText('Back after reconnecting').waitFor();
+    await p.getByRole('button', {name: 'Cancel', exact: true}).first().click();
+    console.log('reply draft survived offline submission and retry');
     await click('.report button');
     await click('.report input');
     await scan('discussion');

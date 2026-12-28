@@ -31,8 +31,10 @@ async function visibility(user) {
 
 async function engagement(posts, policy) {
   if (!policy || !posts.length) return;
+  const visible = { postId: { $in: posts.map(p => p._id) }, authorId: policy.feed, isRemoved: { $ne: true } };
+  const parents = await Comment.distinct('_id', { ...visible, parentId: null });
   const counts = await Comment.aggregate([
-    { $match: { postId: { $in: posts.map(p => p._id) }, authorId: policy.feed, isRemoved: { $ne: true } } },
+    { $match: { ...visible, $or: [{ parentId: null }, { parentId: { $in: parents } }] } },
     { $group: { _id: '$postId', total: { $sum: 1 } } },
   ]);
   const totals = new Map(counts.map(c => [String(c._id), c.total]));

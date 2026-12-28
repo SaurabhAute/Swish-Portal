@@ -13,8 +13,10 @@ import { getComments, addComment, deleteComment } from '../services/api';
  * - Instant update on new comment submission
  * - Author-only delete with confirmation
  */
-const CommentSection = ({ postId, isOpen, onCommentCountChange }) => {
+const CommentSection = ({ postId, isOpen, onCommentCountChange, parentId, onCancel }) => {
   const { user } = useAuth();
+  const request = useRef(null);
+  const [thread, setThread] = useState(null);
   const [comments, setComments] = useState([]);
   const [loading, setLoading] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -42,7 +44,7 @@ const CommentSection = ({ postId, isOpen, onCommentCountChange }) => {
     setLoading(true);
     setError('');
 
-    getComments(postId, { limit: 10 })
+    getComments(postId, { parentId, limit: 10 })
       .then((data) => {
         if (isMounted) {
           setComments(data.comments || []);
@@ -65,12 +67,12 @@ const CommentSection = ({ postId, isOpen, onCommentCountChange }) => {
     return () => {
       isMounted = false;
     };
-  }, [isOpen, postId]);
+  }, [isOpen, postId, parentId]);
 
   const handleRetry = () => {
     setLoading(true);
     setError('');
-    getComments(postId, { limit: 10 })
+    getComments(postId, { parentId, limit: 10 })
       .then((data) => {
         setComments(data.comments || []);
         setNextCursor(data.nextCursor);
@@ -89,8 +91,8 @@ const CommentSection = ({ postId, isOpen, onCommentCountChange }) => {
     if (loadingMore || !hasMore || !nextCursor) return;
     setLoadingMore(true);
     try {
-      const data = await getComments(postId, { limit: 10, cursor: nextCursor });
-      setComments((prev) => [...prev, ...(data.comments || [])]);
+      const data = await getComments(postId, { parentId, limit: 10, cursor: nextCursor });
+      setComments(prev => [...new Map([...prev, ...data.comments].map(row => [row._id, row])).values()]);
       setNextCursor(data.nextCursor);
       setHasMore(Boolean(data.hasMore));
     } catch (err) {
@@ -109,11 +111,13 @@ const CommentSection = ({ postId, isOpen, onCommentCountChange }) => {
     setFeedbackMsg({ type: '', text: '' });
 
     try {
-      const data = await addComment(postId, trimmed);
+      if (request.current?.text !== trimmed) request.current = { text: trimmed, id: crypto.randomUUID() };
+      const data = await addComment(postId, trimmed, parentId, request.current.id);
+      request.current = null;
       const newComment = data.comment;
       setComments((prev) => [...prev, newComment]);
       setText('');
-      setFeedbackMsg({ type: 'success', text: 'Comment posted!' });
+      setFeedbackMsg({ type: 'success', text: parentId ? 'Reply posted!' : 'Comment posted!' });
       if (onCommentCountChange) {
         onCommentCountChange((prev) => prev + 1);
       }
@@ -130,12 +134,12 @@ const CommentSection = ({ postId, isOpen, onCommentCountChange }) => {
   const handleDelete = async (commentId) => {
     setDeletingId(commentId);
     try {
-      await deleteComment(commentId);
+      const { removedCount } = await deleteComment(commentId);
       setFeedbackMsg({ type: 'success', text: 'Comment deleted.' });
       setComments((prev) => prev.filter((c) => c._id !== commentId));
       setConfirmDeleteId(null);
       if (onCommentCountChange) {
-        onCommentCountChange((prev) => Math.max(0, prev - 1));
+        onCommentCountChange((prev) => Math.max(0, prev - removedCount));
       }
     } catch (err) {
       setFeedbackMsg({
@@ -150,21 +154,22 @@ const CommentSection = ({ postId, isOpen, onCommentCountChange }) => {
   if (!isOpen) return null;
 
   return (
-    <section className="comments-section" id={`comments-${postId}`} aria-label="Comments">
+    <section className="comments-section" id={`comments-${parentId || postId}`} aria-label={parentId ? 'Replies' : 'Comments'}>
       {/* ── New Comment Form ─────────────────── */}
       <form onSubmit={handleSubmit} className="comment-form">
         <div className="comment-input-wrapper">
           <textarea
             value={text}
             onChange={(e) => setText(e.target.value)}
-            placeholder="Write a comment…"
+            placeholder={parentId ? 'Write a reply…' : 'Write a comment…'}
             rows="2"
             maxLength={300}
             className="comment-textarea"
-            aria-label="Write a comment"
+            aria-label={parentId ? 'Write a reply' : 'Write a comment'}
             disabled={submitting}
           />
           <div className="comment-form-footer">
+            {parentId && <button type="button" className="btn-outline-sm" disabled={submitting} onClick={onCancel}>Cancel</button>}
             <span
               className={`comment-char-count ${text.length > 280 ? 'char-warning' : ''}`}
               aria-live="polite"
@@ -175,9 +180,9 @@ const CommentSection = ({ postId, isOpen, onCommentCountChange }) => {
               type="submit"
               disabled={submitting || !text.trim() || text.length > 300}
               className="btn-primary-sm btn-submit-comment"
-              aria-label="Submit comment"
+              aria-label={parentId ? 'Submit reply' : 'Submit comment'}
             >
-              {submitting ? 'Posting…' : 'Comment'}
+              {submitting ? 'Posting…' : parentId ? 'Reply' : 'Comment'}
             </button>
           </div>
         </div>
@@ -221,7 +226,7 @@ const CommentSection = ({ postId, isOpen, onCommentCountChange }) => {
         </div>
       ) : comments.length === 0 ? (
         <div className="comments-empty">
-          <p>No comments yet. Be the first to start the conversation!</p>
+          <p>{parentId ? 'No replies yet.' : 'No comments yet. Be the first to start the conversation!'}</p>
         </div>
       ) : (
         <div className="comments-list">
@@ -266,7 +271,7 @@ const CommentSection = ({ postId, isOpen, onCommentCountChange }) => {
                       <div className="comment-owner-actions">
                         {confirmDeleteId === comment._id ? (
                           <div className="comment-delete-confirm">
-                            <span className="confirm-prompt">Delete?</span>
+                            <span className="confirm-prompt">{comment.replyCount ? 'Delete this thread?' : 'Delete?'}</span>
                             <button
                               type="button"
                               onClick={() => handleDelete(comment._id)}
@@ -301,6 +306,23 @@ const CommentSection = ({ postId, isOpen, onCommentCountChange }) => {
                   </div>
 
                   <p className="comment-text">{comment.text}</p>
+                  {!parentId && <>
+                    <button type="button" className="btn-outline-sm" id={'reply-' + comment._id}
+                      aria-expanded={thread === comment._id}
+                      onClick={() => setThread(thread === comment._id ? null : comment._id)}>
+                      {thread === comment._id ? 'Hide replies' : 'Reply'} ({comment.replyCount})
+                    </button>
+                    {thread === comment._id && <CommentSection postId={postId} isOpen parentId={thread}
+                      onCancel={() => {
+                        setThread(null);
+                        document.getElementById('reply-' + comment._id)?.focus();
+                      }}
+                      onCommentCountChange={update => {
+                        setComments(rows => rows.map(row => row._id === comment._id
+                          ? { ...row, replyCount: update(row.replyCount) } : row));
+                        onCommentCountChange?.(update);
+                      }} />}
+                  </>}
                 </div>
               </div>
             );

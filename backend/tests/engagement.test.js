@@ -556,7 +556,7 @@ async function runTests() {
       await getComments(req, res);
       assert.strictEqual(status, 200);
       assert.deepStrictEqual(capturedQuery.isRemoved, { $ne: true });
-      assert.deepStrictEqual(capturedSort, { createdAt: 1 }, 'Comments must be sorted oldest first');
+      assert.deepStrictEqual(capturedSort, { createdAt: 1, _id: 1 }, 'Comments must be sorted oldest first');
       assert.strictEqual(body.comments.length, 1);
       assert.strictEqual(body.hasMore, false);
       assert.strictEqual(body.comments[0].text, 'First comment!');

@@ -256,8 +256,8 @@ export const getComments = async (postId, params = {}) => {
   return response.data;
 };
 
-export const addComment = async (postId, text) => {
-  const response = await api.post(`/posts/${postId}/comments`, { text });
+export const addComment = async (postId, text, parentId, requestId) => {
+  const response = await api.post(`/posts/${postId}/comments`, { text, parentId, requestId });
   return response.data;
 };
 
