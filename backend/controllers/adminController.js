@@ -10,8 +10,9 @@ const InviteCode = require('../models/InviteCode');
 const {
   normalizeDomain,
   isValidDomain,
-  getAllowedDomains,
+  getEffectiveAllowlist,
   generateInviteCodeString,
+  maskInviteCode,
 } = require('../utils/campusVerification');
 
 // Earlier clients stored title-case labels and a description.
@@ -329,10 +330,11 @@ const updateUserStatus = async (req, res) => {
 // 7. Get campus verification settings (allowed email domains)
 const getCampusSettings = async (req, res) => {
   try {
-    const allowedDomains = await getAllowedDomains();
+    const { allowedDomains, source } = await getEffectiveAllowlist();
     return res.status(200).json({
       success: true,
       allowedDomains,
+      source,
     });
   } catch (error) {
     console.error('getCampusSettings error:', error.message);
@@ -347,7 +349,7 @@ const updateCampusSettings = async (req, res) => {
   try {
     const { allowedDomains } = req.body;
 
-    if (!Array.isArray(allowedDomains) || allowedDomains.some(d => !normalizeDomain(d))) {
+    if (!Array.isArray(allowedDomains) || allowedDomains.some((d) => typeof d !== 'string' || !normalizeDomain(d))) {
       return res.status(400).json({
         message: 'allowedDomains must be an array of domain strings',
       });
@@ -376,6 +378,7 @@ const updateCampusSettings = async (req, res) => {
       success: true,
       message: 'Campus allowed domains updated successfully',
       allowedDomains: settings.allowedDomains,
+      source: 'database',
     });
   } catch (error) {
     console.error('updateCampusSettings error:', error.message);
@@ -385,13 +388,26 @@ const updateCampusSettings = async (req, res) => {
   }
 };
 
-// 9. List invite codes
+// 9. List invite codes (masked; never exposes raw codes in list payloads)
 const getInviteCodes = async (req, res) => {
   try {
-    const inviteCodes = await InviteCode.find()
+    const rows = await InviteCode.find()
       .sort({ createdAt: -1 })
       .limit(100)
       .lean();
+
+    const inviteCodes = rows.map((row) => ({
+      _id: row._id,
+      codePreview: maskInviteCode(row.code),
+      allowedEmail: row.allowedEmail || null,
+      note: row.note || '',
+      maxUses: row.maxUses,
+      usedCount: row.usedCount,
+      isActive: row.isActive,
+      expiresAt: row.expiresAt || null,
+      createdAt: row.createdAt,
+      isLegacy: !row.allowedEmail && !row.expiresAt,
+    }));
 
     return res.status(200).json({
       success: true,
@@ -406,10 +422,17 @@ const getInviteCodes = async (req, res) => {
   }
 };
 
-// 10. Create an invite code
+// 10. Create an invite code (defaults: single-use, 48-hour expiry)
 const createInviteCode = async (req, res) => {
   try {
-    const { code, maxUses = 1, expiresAt = null } = req.body;
+    const {
+      code,
+      maxUses = 1,
+      expiresAt,
+      expiresInHours = 48,
+      allowedEmail,
+      note = '',
+    } = req.body || {};
 
     const normalizedCode =
       typeof code === 'string' && code.trim()
@@ -423,20 +446,45 @@ const createInviteCode = async (req, res) => {
     }
 
     const parsedMaxUses = Number(maxUses);
-    if (!Number.isInteger(parsedMaxUses) || parsedMaxUses < 1 || parsedMaxUses > 1000) {
+    if (!Number.isInteger(parsedMaxUses) || parsedMaxUses < 1 || parsedMaxUses > 100) {
       return res.status(400).json({
-        message: 'maxUses must be an integer between 1 and 1000',
+        message: 'maxUses must be an integer between 1 and 100',
       });
     }
 
-    let parsedExpiresAt = null;
-    if (expiresAt) {
+    let normalizedAllowedEmail = null;
+    if (typeof allowedEmail === 'string' && allowedEmail.trim()) {
+      normalizedAllowedEmail = allowedEmail.trim().toLowerCase();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedAllowedEmail)) {
+        return res.status(400).json({
+          message: 'Please enter a valid recipient email address',
+        });
+      }
+    }
+
+    const trimmedNote = typeof note === 'string' ? note.trim() : '';
+    if (trimmedNote.length > 200) {
+      return res.status(400).json({
+        message: 'Note must not exceed 200 characters',
+      });
+    }
+
+    let parsedExpiresAt;
+    if (expiresAt !== undefined && expiresAt !== null && expiresAt !== '') {
       parsedExpiresAt = new Date(expiresAt);
       if (Number.isNaN(parsedExpiresAt.getTime()) || parsedExpiresAt <= new Date()) {
         return res.status(400).json({
           message: 'expiresAt must be a valid future date',
         });
       }
+    } else {
+      const hours = Number(expiresInHours);
+      if (!Number.isFinite(hours) || hours < 1 || hours > 24 * 30) {
+        return res.status(400).json({
+          message: 'expiresInHours must be between 1 and 720 hours',
+        });
+      }
+      parsedExpiresAt = new Date(Date.now() + hours * 60 * 60 * 1000);
     }
 
     const existing = await InviteCode.findOne({ code: normalizedCode });
@@ -446,8 +494,10 @@ const createInviteCode = async (req, res) => {
       });
     }
 
-    const inviteCode = await InviteCode.create({
+    const created = await InviteCode.create({
       code: normalizedCode,
+      allowedEmail: normalizedAllowedEmail,
+      note: trimmedNote,
       maxUses: parsedMaxUses,
       expiresAt: parsedExpiresAt,
       createdBy: req.user._id || req.user.id,
@@ -456,7 +506,18 @@ const createInviteCode = async (req, res) => {
     return res.status(201).json({
       success: true,
       message: 'Invite code created successfully',
-      inviteCode,
+      inviteCode: {
+        _id: created._id,
+        code: created.code,
+        codePreview: maskInviteCode(created.code),
+        allowedEmail: created.allowedEmail,
+        note: created.note,
+        maxUses: created.maxUses,
+        usedCount: created.usedCount,
+        isActive: created.isActive,
+        expiresAt: created.expiresAt,
+        createdAt: created.createdAt,
+      },
     });
   } catch (error) {
     console.error('createInviteCode error:', error.message);

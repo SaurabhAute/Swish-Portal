@@ -4,7 +4,7 @@ const jwt = require('jsonwebtoken');
 const User = require('../models/User');
 const LoginApproval = require('../models/LoginApproval');
 const { validatePasswordStrength } = require('../utils/passwordValidator');
-const { verifyCampusAccess, consumeInviteCode } = require('../utils/campusVerification');
+const { verifyCampusAccess, consumeInviteCode, releaseInviteCode } = require('../utils/campusVerification');
 const {
   OTP_TTL_MS,
   OTP_MAX_ATTEMPTS,
@@ -21,13 +21,8 @@ const {
   addTrustedDevice,
   getFrontendBaseUrl,
 } = require('../utils/authHelpers');
-const {
-  sendVerificationCodeEmail,
-  sendExistingAccountWarningEmail,
-  sendLoginApprovalEmail,
-  sendPasswordResetEmail,
-} = require('../services/mailer');
-const { verifyGoogleToken } = require('../services/googleAuth');
+const mailer = require('../services/mailer');
+const googleAuth = require('../services/googleAuth');
 
 const REGISTER_GENERIC_MESSAGE =
   'If this email is eligible, a 6-digit verification code has been sent.';
@@ -48,7 +43,7 @@ const register = async (req, res) => {
   try {
     const { email, password, firstName, lastName, inviteCode } = req.body;
 
-    if (!email || typeof email !== 'string' || !email.trim()) {
+    if (!email || typeof email !== 'string' || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
       return res.status(400).json({ message: 'Please provide a valid email address' });
     }
 
@@ -74,7 +69,7 @@ const register = async (req, res) => {
         await existingUser.save({ validateBeforeSave: false });
         const { deviceLabel } = getDeviceInfo(req);
         try {
-          await sendExistingAccountWarningEmail({
+          await mailer.sendExistingAccountWarningEmail({
             to: existingUser.email,
             ip: getClientIp(req),
             device: deviceLabel,
@@ -108,13 +103,15 @@ const register = async (req, res) => {
       }
     }
 
+    let consumedInviteId = null;
     if (campusCheck.method === 'invite_code') {
-      const consumed = await consumeInviteCode(campusCheck.inviteId);
+      const consumed = await consumeInviteCode(campusCheck.inviteId, normalizedEmail);
       if (!consumed) {
         return res.status(403).json({
           message: 'This invite code is invalid, expired, or has reached its usage limit.',
         });
       }
+      consumedInviteId = consumed._id;
     }
 
     const otpCode = generateOtpCode();
@@ -122,40 +119,70 @@ const register = async (req, res) => {
     const now = new Date();
     const otpExpire = new Date(now.getTime() + OTP_TTL_MS);
 
-    if (existingUser && existingUser.isEmailVerified === false) {
-      // Allow the real owner to replace an unverified sign-up
-      existingUser.passwordHash = password;
-      existingUser.role = 'user';
-      existingUser.verificationMethod = campusCheck.method;
-      existingUser.profile = {
-        ...(existingUser.profile || {}),
-        firstName: firstName || '',
-        lastName: lastName || '',
-      };
-      existingUser.emailOtpHash = otpHash;
-      existingUser.emailOtpExpire = otpExpire;
-      existingUser.emailOtpAttempts = 0;
-      existingUser.emailOtpLastSentAt = now;
-      await existingUser.save();
-    } else {
-      await User.create({
-        email: normalizedEmail,
-        passwordHash: password,
-        role: 'user',
-        isEmailVerified: false,
-        verificationMethod: campusCheck.method,
-        emailOtpHash: otpHash,
-        emailOtpExpire: otpExpire,
-        emailOtpAttempts: 0,
-        emailOtpLastSentAt: now,
-        profile: {
+    let createdUserId = null;
+    let previousUnverifiedState = null;
+
+    try {
+      if (existingUser && existingUser.isEmailVerified === false) {
+        previousUnverifiedState = {
+          passwordHash: existingUser.passwordHash,
+          role: existingUser.role,
+          verificationMethod: existingUser.verificationMethod,
+          profile: existingUser.profile ? { ...existingUser.profile.toObject?.() || existingUser.profile } : {},
+          emailOtpHash: existingUser.emailOtpHash,
+          emailOtpExpire: existingUser.emailOtpExpire,
+          emailOtpAttempts: existingUser.emailOtpAttempts,
+          emailOtpLastSentAt: existingUser.emailOtpLastSentAt,
+        };
+
+        // Allow the real owner to replace an unverified sign-up
+        existingUser.passwordHash = password;
+        existingUser.role = 'user';
+        existingUser.verificationMethod = campusCheck.method;
+        existingUser.profile = {
+          ...(existingUser.profile || {}),
           firstName: firstName || '',
           lastName: lastName || '',
-        },
-      });
-    }
+        };
+        existingUser.emailOtpHash = otpHash;
+        existingUser.emailOtpExpire = otpExpire;
+        existingUser.emailOtpAttempts = 0;
+        existingUser.emailOtpLastSentAt = now;
+        await existingUser.save();
+      } else {
+        const createdUser = await User.create({
+          email: normalizedEmail,
+          passwordHash: password,
+          role: 'user',
+          isEmailVerified: false,
+          verificationMethod: campusCheck.method,
+          emailOtpHash: otpHash,
+          emailOtpExpire: otpExpire,
+          emailOtpAttempts: 0,
+          emailOtpLastSentAt: now,
+          profile: {
+            firstName: firstName || '',
+            lastName: lastName || '',
+          },
+        });
+        createdUserId = createdUser._id;
+      }
 
-    await sendVerificationCodeEmail({ to: normalizedEmail, code: otpCode });
+      await mailer.sendVerificationCodeEmail({ to: normalizedEmail, code: otpCode });
+    } catch (persistOrMailError) {
+      if (consumedInviteId) {
+        await releaseInviteCode(consumedInviteId).catch(() => {});
+      }
+      if (createdUserId) {
+        await User.deleteOne({ _id: createdUserId, isEmailVerified: false }).catch(() => {});
+      } else if (existingUser && previousUnverifiedState) {
+        await User.updateOne(
+          { _id: existingUser._id, isEmailVerified: false },
+          { $set: previousUnverifiedState }
+        ).catch(() => {});
+      }
+      throw persistOrMailError;
+    }
 
     return res.status(202).json({
       success: true,
@@ -205,6 +232,14 @@ const verifyEmail = async (req, res) => {
     }
 
     if (user.isDisabled) return res.status(403).json({ message: 'Your account has been disabled.' });
+    if (user.verificationMethod !== 'invite_code' && user.verificationMethod !== 'seed') {
+      const domainCheck = await verifyCampusAccess({ email: user.email });
+      if (!domainCheck.verified) {
+        return res.status(403).json({
+          message: 'Registration requires an approved campus email domain or a valid invite code.',
+        });
+      }
+    }
     const { deviceHash, deviceLabel } = getDeviceInfo(req);
     user.isEmailVerified = true;
     user.emailOtpHash = undefined;
@@ -265,7 +300,7 @@ const resendCode = async (req, res) => {
     user.emailOtpLastSentAt = now;
     await user.save({ validateBeforeSave: false });
 
-    await sendVerificationCodeEmail({ to: normalizedEmail, code: otpCode });
+    await mailer.sendVerificationCodeEmail({ to: normalizedEmail, code: otpCode });
 
     return res.status(200).json({
       success: true,
@@ -357,7 +392,7 @@ const login = async (req, res) => {
         const approveUrl = `${baseUrl}/approve-login?token=${rawToken}&action=approve`;
         const denyUrl = `${baseUrl}/approve-login?token=${rawToken}&action=deny`;
 
-        await sendLoginApprovalEmail({
+        await mailer.sendLoginApprovalEmail({
           to: user.email,
           approveUrl,
           denyUrl,
@@ -395,7 +430,7 @@ const googleLogin = async (req, res) => {
   try {
     const { idToken, accessToken, inviteCode } = req.body;
 
-    const googleProfile = await verifyGoogleToken({ idToken, accessToken });
+    const googleProfile = await googleAuth.verifyGoogleToken({ idToken, accessToken });
     const { googleId, email, firstName, lastName, avatar } = googleProfile;
     const { deviceHash, deviceLabel } = getDeviceInfo(req);
 
@@ -408,18 +443,47 @@ const googleLogin = async (req, res) => {
           message: 'Your account has been disabled. Please contact the administrator.',
         });
       }
+      if (user.googleId && user.googleId !== googleId) {
+        return res.status(403).json({
+          message: 'This email is linked to a different Google account.',
+        });
+      }
 
       if (!user.googleId) {
         user.googleId = googleId;
       }
+      let consumedInviteId = null;
       if (user.isEmailVerified === false) {
+        const campusCheck = await verifyCampusAccess({ email, inviteCode });
+        if (!campusCheck.verified) {
+          return res.status(403).json({
+            message: 'Registration requires an approved campus email domain or a valid invite code.',
+          });
+        }
+        if (campusCheck.method === 'invite_code') {
+          const consumed = await consumeInviteCode(campusCheck.inviteId, email);
+          if (!consumed) {
+            return res.status(403).json({
+              message: 'This invite code is invalid, expired, or has reached its usage limit.',
+            });
+          }
+          consumedInviteId = consumed._id;
+        }
+        user.verificationMethod = campusCheck.method;
         user.isEmailVerified = true;
         user.emailOtpHash = undefined;
         user.emailOtpExpire = undefined;
         user.emailOtpAttempts = 0;
       }
       addTrustedDevice(user, deviceHash, deviceLabel);
-      await user.save({ validateBeforeSave: false });
+      try {
+        await user.save({ validateBeforeSave: false });
+      } catch (saveError) {
+        if (consumedInviteId) {
+          await releaseInviteCode(consumedInviteId).catch(() => {});
+        }
+        throw saveError;
+      }
     } else {
       const campusCheck = await verifyCampusAccess({ email, inviteCode });
       if (!campusCheck.verified) {
@@ -428,29 +492,38 @@ const googleLogin = async (req, res) => {
         });
       }
 
+      let consumedInviteId = null;
       if (campusCheck.method === 'invite_code') {
-        const consumed = await consumeInviteCode(campusCheck.inviteId);
+        const consumed = await consumeInviteCode(campusCheck.inviteId, email);
         if (!consumed) {
           return res.status(403).json({
             message: 'This invite code is invalid, expired, or has reached its usage limit.',
           });
         }
+        consumedInviteId = consumed._id;
       }
 
-      user = await User.create({
-        email,
-        authProvider: 'google',
-        googleId,
-        role: 'user',
-        isEmailVerified: true,
-        verificationMethod: campusCheck.method,
-        trustedDevices: [{ deviceHash, label: deviceLabel, lastUsedAt: new Date() }],
-        profile: {
-          firstName,
-          lastName,
-          avatar,
-        },
-      });
+      try {
+        user = await User.create({
+          email,
+          authProvider: 'google',
+          googleId,
+          role: 'user',
+          isEmailVerified: true,
+          verificationMethod: campusCheck.method,
+          trustedDevices: [{ deviceHash, label: deviceLabel, lastUsedAt: new Date() }],
+          profile: {
+            firstName,
+            lastName,
+            avatar,
+          },
+        });
+      } catch (createError) {
+        if (consumedInviteId) {
+          await releaseInviteCode(consumedInviteId).catch(() => {});
+        }
+        throw createError;
+      }
     }
 
     if (suspensionMessage(user)) return res.status(403).json({ message: suspensionMessage(user) });
@@ -626,7 +699,7 @@ const forgotPassword = async (req, res) => {
       await user.save({ validateBeforeSave: false });
       const resetUrl = `${getFrontendBaseUrl()}/reset-password/${resetToken}`;
       try {
-        await sendPasswordResetEmail({ to: user.email, resetUrl });
+        await mailer.sendPasswordResetEmail({ to: user.email, resetUrl });
       } catch (mailError) {
         console.error('Password reset email error:', mailError.message);
       }

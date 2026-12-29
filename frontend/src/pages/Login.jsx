@@ -18,6 +18,8 @@ const Login = () => {
   const [error, setError] = useState(() => sessionStorage.getItem('swish_status') || '');
   useEffect(() => { sessionStorage.removeItem('swish_status'); }, []);
   const [turnstileToken, setTurnstileToken] = useState('');
+  const [googleInviteCode, setGoogleInviteCode] = useState('');
+  const [showGoogleInvite, setShowGoogleInvite] = useState(false);
   const [requiresVerification, setRequiresVerification] = useState(false);
   const [approvalPollId, setApprovalPollId] = useState('');
   const [approvalMessage, setApprovalMessage] = useState('');
@@ -122,10 +124,14 @@ const Login = () => {
         try {
           const data = await authService.googleLogin({
             accessToken: tokenResponse.access_token,
+            ...(googleInviteCode.trim() ? { inviteCode: googleInviteCode.trim() } : {}),
           });
           completeAuth(data);
           navigate('/dashboard');
         } catch (err) {
+          if (err.response?.status === 403) {
+            setShowGoogleInvite(true);
+          }
           setError(err.response?.data?.message || 'Google sign-in failed');
         } finally {
           setGoogleLoading(false);
@@ -280,6 +286,39 @@ const Login = () => {
             </svg>
             {googleLoading ? 'Connecting to Google…' : 'Continue with Google'}
           </button>
+
+          {showGoogleInvite ? (
+            <div style={{ marginTop: '0.75rem' }}>
+              <AuthInput
+                id="googleInviteCode"
+                label="Campus Invite Code (required for external Google accounts)"
+                type="text"
+                placeholder="Enter invite code, then click Continue with Google"
+                value={googleInviteCode}
+                onChange={(e) => {
+                  setGoogleInviteCode(e.target.value);
+                  setError('');
+                }}
+              />
+            </div>
+          ) : (
+            <div style={{ marginTop: '0.6rem', textAlign: 'center' }}>
+              <button
+                type="button"
+                className="auth-link"
+                style={{
+                  background: 'none',
+                  border: 'none',
+                  padding: 0,
+                  cursor: 'pointer',
+                  fontSize: '0.82rem',
+                }}
+                onClick={() => setShowGoogleInvite(true)}
+              >
+                External email? Enter an invite code for Google sign-in
+              </button>
+            </div>
+          )}
 
           <div className="auth-footer">
             Don't have an account?{' '}
