@@ -9,6 +9,18 @@ const inviteCodeSchema = new mongoose.Schema(
       uppercase: true,
       trim: true,
     },
+    allowedEmail: {
+      type: String,
+      lowercase: true,
+      trim: true,
+      default: null,
+    },
+    note: {
+      type: String,
+      trim: true,
+      maxlength: 200,
+      default: '',
+    },
     maxUses: {
       type: Number,
       default: 1,
