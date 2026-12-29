@@ -143,7 +143,7 @@ test('invitations: 48h default, recipient binding, masking, concurrency, revocat
       inviteCode: expInvite.code,
     }).expect(403);
 
-    // Legacy invite (no allowedEmail, no expiresAt) still works, and mail failure rolls back usedCount
+    // Legacy invite (no allowedEmail, no expiresAt) still works, and mail failure rolls back BOTH usedCount AND pending user, allowing immediate retry
     const legacy = await InviteCode.create({ code: 'LEGACY-OK', maxUses: 1, expiresAt: null });
     const origMail = mailer.sendVerificationCodeEmail;
     mailer.sendVerificationCodeEmail = async () => { throw new Error('SMTP down'); };
@@ -153,8 +153,33 @@ test('invitations: 48h default, recipient binding, masking, concurrency, revocat
       inviteCode: legacy.code,
     }).expect(500);
     mailer.sendVerificationCodeEmail = origMail;
-    const afterFail = await InviteCode.findById(legacy._id).lean();
-    assert.equal(afterFail.usedCount, 0);
+
+    const afterFailInvite = await InviteCode.findById(legacy._id).lean();
+    assert.equal(afterFailInvite.usedCount, 0);
+    const orphanedUser = await User.findOne({ email: 'retry@gmail.com' }).lean();
+    assert.equal(orphanedUser, null);
+
+    // Immediate retry succeeds without 60s cooldown lock
+    await api.post('/api/auth/register').send({
+      email: 'retry@gmail.com',
+      password: 'Password1!',
+      inviteCode: legacy.code,
+    }).expect(202);
+    await api.post('/api/auth/verify-email').send({
+      email: 'retry@gmail.com',
+      code: mail.code,
+    }).expect(200);
+
+    // Concurrent multi-use invite (maxUses: 2) under 3 simultaneous claims -> 2 succeed, 1 fails
+    resetAllRateLimiters();
+    const multiInvite = await InviteCode.create({ code: 'MULTI-2', maxUses: 2 });
+    const multiResults = await Promise.all([
+      api.post('/api/auth/register').send({ email: 'm1@gmail.com', password: 'Password1!', inviteCode: multiInvite.code }),
+      api.post('/api/auth/register').send({ email: 'm2@gmail.com', password: 'Password1!', inviteCode: multiInvite.code }),
+      api.post('/api/auth/register').send({ email: 'm3@gmail.com', password: 'Password1!', inviteCode: multiInvite.code }),
+    ]);
+    const multiStatuses = multiResults.map((r) => r.status).sort();
+    assert.deepEqual(multiStatuses, [202, 202, 403]);
   } finally {
     await CampusSettings.deleteMany({});
     await InviteCode.deleteMany({});
@@ -186,9 +211,34 @@ test('googleLogin cannot activate an existing unverified outside account without
     await api.post('/api/auth/google').send({ accessToken: 'tok' }).expect(403);
     const check = await User.findOne({ email: 'unverified_outsider@gmail.com' }).lean();
     assert.equal(check.isEmailVerified, false);
+
+    // Existing unverified outside account WITH valid recipient-bound invite succeeds via Google and consumes invite
+    const gInvite = await InviteCode.create({
+      code: 'GOOGLE-INV-1',
+      allowedEmail: 'unverified_outsider@gmail.com',
+      maxUses: 1,
+    });
+    const gOk = await api.post('/api/auth/google').send({
+      accessToken: 'tok',
+      inviteCode: gInvite.code,
+    }).expect(200);
+    assert.ok(gOk.body.token);
+    const updatedInvite = await InviteCode.findById(gInvite._id).lean();
+    assert.equal(updatedInvite.usedCount, 1);
+
+    // Mismatched googleId for already linked account is rejected (403)
+    googleAuth.verifyGoogleToken = async () => ({
+      googleId: 'g-different-attacker',
+      email: 'unverified_outsider@gmail.com',
+      firstName: 'Attacker',
+      lastName: 'X',
+      avatar: '',
+    });
+    await api.post('/api/auth/google').send({ accessToken: 'tok' }).expect(403);
   } finally {
     googleAuth.verifyGoogleToken = origVerify;
     await CampusSettings.deleteMany({});
+    await InviteCode.deleteMany({});
   }
 });
 

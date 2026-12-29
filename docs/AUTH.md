@@ -80,6 +80,23 @@ Authentication in Swish Portal combines strict campus admission (approved email 
 
 ---
 
+## 3.5 Administrator Access & Teammate Invitation Guide
+
+1. **Create the Initial Administrator Safely (No Default Credentials):**
+   - Set `ADMIN_EMAIL` and a strong `ADMIN_PASSWORD` (8+ characters with uppercase, lowercase, and a number) in `backend/.env`.
+   - Run `cd backend && npm run seed:admin` — this creates or promotes that specific account with `role: 'admin'` and `isEmailVerified: true`. Public registration and OAuth never grant admin privileges.
+2. **Sign In & Open Campus Management:**
+   - An existing admin signs in at `/login` (with new-device approval if `LOGIN_APPROVAL=true`), then opens **Admin** in the top navigation bar (`/admin`) and scrolls to **Campus Management**.
+3. **Generate & Revoke Invitations:**
+   - Under **Generate Temporary Invitation**, enter the teammate's **Recipient Email** (recommended), keep `Max Uses = 1` and `Expires In = 48` hours (default), and click **Generate Invitation**.
+   - Copy the one-time secret code shown in the green box and share it privately with the teammate. The **Invitations** list masks all codes (`••••XXXX`).
+   - To cancel an unused/active invite, click **Revoke** next to it in the **Invitations** list.
+4. **How Teammates From Different Colleges Register:**
+   - **Email + OTP:** Open `/register`, enter their email, password, and the **Invite Code**, submit, then enter the 6-digit verification code sent to their email on `/verify-email`.
+   - **Google Sign-In:** On `/login`, click **"External email? Enter an invite code for Google sign-in"**, enter the invite code, and click **Continue with Google**.
+
+---
+
 ## 4. Existing Account Audit (Read-Only)
 
 Aggregate read-only check performed on the configured development database (no personal data accessed or modified):
@@ -105,5 +122,5 @@ Aggregate read-only check performed on the configured development database (no p
 ## 6. Verification & What Was Not Tested
 
 - **Automated Backend Suites (`cd backend && npm test`):** All 16 suites run offline with Supertest and temporary `mongodb-memory-server` (SMTP, Google OAuth, Turnstile, and Cloudinary mocked).
-- **Playwright Browser Suites (`tests/newsprint.cjs`, `tests/campus_ui.cjs`):** Blocked locally because `playwright` is not installed in this environment.
+- **Playwright Browser Suites (Chromium):** `node tests/newsprint.cjs all chromium`, `node tests/newsprint.cjs safety chromium`, and `node tests/campus_ui.cjs` run against the local Express + `mongodb-memory-server` build with mocked external providers.
 - **Live External Providers:** Real Gmail SMTP, live Google OAuth popup, live Cloudflare Turnstile challenge, and physical mobile device checks require configured production/staging credentials.
