@@ -58,8 +58,9 @@ test('Campus admin management and auth flow across mobile, tablet, and desktop',
     assert.ok(overflow <= 1, `Admin overflow ${overflow} at ${width}px`);
   }
 
-  // Update approved domains via keyboard/form
+  // Update approved domains via keyboard/form (removing 'example.com' triggers confirmation)
   await page.locator('#campus-domains-input').fill('campus.edu');
+  page.once('dialog', (dialog) => dialog.accept());
   await page.getByRole('button', { name: 'Save Approved Domains' }).click();
   await page.getByText('Approved domains updated (campus.edu).').waitFor();
 
