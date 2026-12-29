@@ -119,8 +119,22 @@ const register = async (req, res) => {
     const now = new Date();
     const otpExpire = new Date(now.getTime() + OTP_TTL_MS);
 
+    let createdUserId = null;
+    let previousUnverifiedState = null;
+
     try {
       if (existingUser && existingUser.isEmailVerified === false) {
+        previousUnverifiedState = {
+          passwordHash: existingUser.passwordHash,
+          role: existingUser.role,
+          verificationMethod: existingUser.verificationMethod,
+          profile: existingUser.profile ? { ...existingUser.profile.toObject?.() || existingUser.profile } : {},
+          emailOtpHash: existingUser.emailOtpHash,
+          emailOtpExpire: existingUser.emailOtpExpire,
+          emailOtpAttempts: existingUser.emailOtpAttempts,
+          emailOtpLastSentAt: existingUser.emailOtpLastSentAt,
+        };
+
         // Allow the real owner to replace an unverified sign-up
         existingUser.passwordHash = password;
         existingUser.role = 'user';
@@ -136,7 +150,7 @@ const register = async (req, res) => {
         existingUser.emailOtpLastSentAt = now;
         await existingUser.save();
       } else {
-        await User.create({
+        const createdUser = await User.create({
           email: normalizedEmail,
           passwordHash: password,
           role: 'user',
@@ -151,12 +165,21 @@ const register = async (req, res) => {
             lastName: lastName || '',
           },
         });
+        createdUserId = createdUser._id;
       }
 
       await mailer.sendVerificationCodeEmail({ to: normalizedEmail, code: otpCode });
     } catch (persistOrMailError) {
       if (consumedInviteId) {
         await releaseInviteCode(consumedInviteId).catch(() => {});
+      }
+      if (createdUserId) {
+        await User.deleteOne({ _id: createdUserId, isEmailVerified: false }).catch(() => {});
+      } else if (existingUser && previousUnverifiedState) {
+        await User.updateOne(
+          { _id: existingUser._id, isEmailVerified: false },
+          { $set: previousUnverifiedState }
+        ).catch(() => {});
       }
       throw persistOrMailError;
     }
@@ -420,37 +443,47 @@ const googleLogin = async (req, res) => {
           message: 'Your account has been disabled. Please contact the administrator.',
         });
       }
+      if (user.googleId && user.googleId !== googleId) {
+        return res.status(403).json({
+          message: 'This email is linked to a different Google account.',
+        });
+      }
 
       if (!user.googleId) {
         user.googleId = googleId;
       }
+      let consumedInviteId = null;
       if (user.isEmailVerified === false) {
-        let verifiedVia = user.verificationMethod;
-        if (verifiedVia !== 'invite_code' && verifiedVia !== 'seed') {
-          const campusCheck = await verifyCampusAccess({ email, inviteCode });
-          if (!campusCheck.verified) {
+        const campusCheck = await verifyCampusAccess({ email, inviteCode });
+        if (!campusCheck.verified) {
+          return res.status(403).json({
+            message: 'Registration requires an approved campus email domain or a valid invite code.',
+          });
+        }
+        if (campusCheck.method === 'invite_code') {
+          const consumed = await consumeInviteCode(campusCheck.inviteId, email);
+          if (!consumed) {
             return res.status(403).json({
-              message: 'Registration requires an approved campus email domain or a valid invite code.',
+              message: 'This invite code is invalid, expired, or has reached its usage limit.',
             });
           }
-          if (campusCheck.method === 'invite_code') {
-            const consumed = await consumeInviteCode(campusCheck.inviteId, email);
-            if (!consumed) {
-              return res.status(403).json({
-                message: 'This invite code is invalid, expired, or has reached its usage limit.',
-              });
-            }
-          }
-          verifiedVia = campusCheck.method;
+          consumedInviteId = consumed._id;
         }
-        user.verificationMethod = verifiedVia;
+        user.verificationMethod = campusCheck.method;
         user.isEmailVerified = true;
         user.emailOtpHash = undefined;
         user.emailOtpExpire = undefined;
         user.emailOtpAttempts = 0;
       }
       addTrustedDevice(user, deviceHash, deviceLabel);
-      await user.save({ validateBeforeSave: false });
+      try {
+        await user.save({ validateBeforeSave: false });
+      } catch (saveError) {
+        if (consumedInviteId) {
+          await releaseInviteCode(consumedInviteId).catch(() => {});
+        }
+        throw saveError;
+      }
     } else {
       const campusCheck = await verifyCampusAccess({ email, inviteCode });
       if (!campusCheck.verified) {

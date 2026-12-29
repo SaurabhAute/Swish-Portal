@@ -152,7 +152,7 @@ const Register = () => {
 
             <AuthInput
               id="inviteCode"
-              label="Invite Code (optional if using campus email)"
+              label="Invite Code (optional for campus emails; required for external emails)"
               type="text"
               placeholder="Enter campus invite code"
               value={formData.inviteCode}
