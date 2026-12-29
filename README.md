@@ -60,10 +60,12 @@ Admin-issued invite codes for users registering without an allowed campus email 
 {
   _id: ObjectId,
   code: String,               // Required, unique, uppercase, trimmed
-  maxUses: Number,            // Minimum 1, default: 1
+  allowedEmail: String|null,  // Optional normalized recipient email binding
+  note: String,               // Optional admin note (max 200 chars)
+  maxUses: Number,            // 1-100, default: 1
   usedCount: Number,          // Atomically incremented on registration, default: 0
   isActive: Boolean,          // Set false when revoked, default: true
-  expiresAt: Date | null,     // Optional expiration timestamp
+  expiresAt: Date | null,     // Defaults to 48 hours from creation
   createdBy: ObjectId,        // Ref: 'User'
   createdAt: Date,
   updatedAt: Date
@@ -88,10 +90,10 @@ Admin-issued invite codes for users registering without an allowed campus email 
 | `POST` | `/api/auth/reset-password/:token` | Public (rate-limited) | `{ password }` | Verifies hashed token & expiry, updates password, and returns `{ token, user }`. |
 | `GET` | `/api/auth/me` | Required (`verifyToken`) | None | Returns the authenticated user's profile. |
 | `PUT` | `/api/auth/change-password` | Required (`verifyToken`) | `{ currentPassword, newPassword }` | Changes password after verifying `currentPassword`. |
-| `GET` | `/api/admin/campus-settings` | Admin (`verifyToken` + `requireRole('admin')`) | None | Lists current `allowedDomains`. |
-| `PUT` | `/api/admin/campus-settings` | Admin (`verifyToken` + `requireRole('admin')`) | `{ allowedDomains: string[] }` | Updates allowed campus email domains. |
-| `GET` | `/api/admin/invite-codes` | Admin (`verifyToken` + `requireRole('admin')`) | None | Lists admin-issued invite codes. |
-| `POST` | `/api/admin/invite-codes` | Admin (`verifyToken` + `requireRole('admin')`) | `{ code?, maxUses?, expiresAt? }` | Creates an invite code (auto-generates if `code` is omitted). |
+| `GET` | `/api/admin/campus-settings` | Admin (`verifyToken` + `requireRole('admin')`) | None | Returns `{ allowedDomains, source }` (`database`, `environment`, or `none`). |
+| `PUT` | `/api/admin/campus-settings` | Admin (`verifyToken` + `requireRole('admin')`) | `{ allowedDomains: string[] }` | Updates allowed campus email domains (rejects `*` and malformed domains; `[]` sets invite-only). |
+| `GET` | `/api/admin/invite-codes` | Admin (`verifyToken` + `requireRole('admin')`) | None | Lists invites with masked `codePreview` (never exposes raw codes). |
+| `POST` | `/api/admin/invite-codes` | Admin (`verifyToken` + `requireRole('admin')`) | `{ code?, allowedEmail?, maxUses?, expiresInHours?, note? }` | Creates an invite (defaults: `maxUses: 1`, `expiresInHours: 48`). Returns raw `code` once to issuer. |
 | `PATCH` | `/api/admin/invite-codes/:id/revoke` | Admin (`verifyToken` + `requireRole('admin')`) | None | Deactivates an invite code (`isActive: false`). |
 
 ### 4. Creating an Admin Account
