@@ -4,6 +4,7 @@ import { adminService } from '../services/api';
 import '../styles/moderation.css';
 import { ManageMember } from '../components/MemberSafety';
 import Announcements from '../components/Announcements';
+import CampusManagement from '../components/CampusManagement';
 import Navbar from '../components/Navbar';
 
 const AdminDashboard = () => {
@@ -281,6 +282,7 @@ const AdminDashboard = () => {
 
         {/* User Management Section */}
         <Announcements editor />
+        <CampusManagement />
         <h2>User Management</h2>
 
         <div>
