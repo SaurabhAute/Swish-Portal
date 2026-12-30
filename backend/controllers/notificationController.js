@@ -43,6 +43,8 @@ function buildNotificationMessage(senderName, type) {
   switch (type) {
     case 'like':
       return `${senderName} liked your post`;
+    case 'reply':
+      return senderName + ' replied to your comment';
     case 'comment':
       return `${senderName} commented on your post`;
     case 'follow':
@@ -75,6 +77,7 @@ function formatNotification(notification) {
         ? { id: postObj, caption: '', imageUrl: '', isRemoved: false }
         : null,
     commentId: notification.comment || null,
+    parentId: notification.thread?.parentId || null,
   };
 }
 
@@ -88,6 +91,35 @@ const getNotifications = async (req, res) => {
     const page = Math.max(parseInt(req.query.page, 10) || 1, 1);
     const skip = (page - 1) * limit;
 
+    if (req.visibility) {
+      // Filter destinations before pagination and counts, including a reply's parent.
+      const join = (from, localField, as) => [
+        { $lookup: { from, localField, foreignField: '_id', as } },
+        { $unwind: { path: '$' + as, preserveNullAndEmptyArrays: true } },
+      ];
+      const available = (key, ref) => ({ $match: { $or: [
+        { [ref]: null },
+        { [key + '._id']: { $exists: true }, [key + '.isRemoved']: { $ne: true },
+          [key + '.authorId']: req.visibility.feed },
+      ] } });
+      const [pageData] = await Notification.aggregate([
+        { $match: { recipient: currentUserId, sender: req.visibility.feed } },
+        { $sort: { createdAt: -1, _id: -1 } },
+        ...join('posts','post','destination'), available('destination','post'),
+        ...join('comments','comment','thread'), available('thread','comment'),
+        ...join('comments','thread.parentId','parent'), available('parent','thread.parentId'),
+        { $facet: {
+          rows: [{ $skip: skip }, { $limit: limit }, { $project: {
+            type: 1, sender: 1, post: '$destination', comment: 1, 'thread.parentId': 1, createdAt: 1, isRead: 1,
+          } }],
+          counts: [{ $group: { _id: null, total: { $sum: 1 }, unread: { $sum: { $cond: ['$isRead', 0, 1] } } } }],
+        } },
+      ]);
+      const { total = 0, unread = 0 } = pageData.counts[0] || {};
+      await Notification.populate(pageData.rows, { path: 'sender', select: fields });
+      return res.json({ notifications: pageData.rows.map(formatNotification), total, unreadCount: unread,
+        page, pages: Math.ceil(total / limit) || 1, hasMore: skip + pageData.rows.length < total });
+    }
     const [notifications, total, unreadCount] = await Promise.all([
       Notification.find({ ...(req.visibility && { sender: req.visibility.feed }), recipient: currentUserId })
         .sort({ createdAt: -1 })

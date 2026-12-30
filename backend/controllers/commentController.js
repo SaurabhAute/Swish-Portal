@@ -15,7 +15,7 @@ async function validParent(id, postId, req, res) {
     res.status(parent ? 400 : 404).json({ message: parent ? 'Reply to a top-level comment.' : 'Comment not found' });
     return false;
   }
-  return true;
+  return parent;
 }
 
 // @desc    Add a comment to a post
@@ -49,7 +49,8 @@ const addComment = async (req, res) => {
     const currentUserId = req.user._id || req.user.id;
 
     const { parentId = null, requestId } = req.body;
-    if (!await validParent(parentId, postId, req, res)) return;
+    const parent = await validParent(parentId, postId, req, res);
+    if (!parent) return;
     if (requestId !== undefined) {
       if (typeof requestId !== 'string' || !/^[a-zA-Z0-9-]{8,64}$/.test(requestId)) {
         return res.status(400).json({ message: 'Invalid request ID' });
@@ -74,11 +75,12 @@ const addComment = async (req, res) => {
       path: 'authorId',
       select: fields,
     });
-    const notifyPromise = !parentId && post.authorId && post.authorId.toString() !== currentUserId.toString()
+    const recipient = parentId ? parent.authorId : post.authorId;
+    const notifyPromise = recipient && recipient.toString() !== currentUserId.toString()
       ? createNotification({
-          recipient: post.authorId,
+          recipient,
           sender: currentUserId,
-          type: 'comment',
+          type: parentId ? 'reply' : 'comment',
           post: post._id,
           comment: comment._id,
         })
@@ -127,6 +129,12 @@ const getComments = async (req, res) => {
     if (!await validParent(parentId, postId, req, res)) return;
     const query = { postId, parentId, ...(req.visibility && { authorId: req.visibility.feed }), isRemoved: { $ne: true } };
 
+    if (req.query.target && !cursor) {
+      const { target } = req.query;
+      if (!mongoose.isObjectIdOrHexString(target)) return res.status(400).json({ message: 'Invalid target.' });
+      const row = await Comment.findOne({ ...query, _id: target }).lean();
+      if (row) query.$or = [{ createdAt: { $gt: row.createdAt } }, { createdAt: row.createdAt, _id: { $gte: target } }];
+    }
     if (cursorComment) {
       query.$or = [{ createdAt: { $gt: cursorComment.createdAt } }, { createdAt: cursorComment.createdAt, _id: { $gt: cursor } }];
     }

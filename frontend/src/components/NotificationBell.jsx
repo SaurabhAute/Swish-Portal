@@ -1,3 +1,4 @@
+import Skeleton from './Skeleton';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Bell, Check, CheckCheck, Heart, MessageCircle, UserPlus } from 'lucide-react';
@@ -13,20 +14,23 @@ const NotificationBell = () => {
   const [isOpen, setIsOpen] = useState(false);
   const [notifications, setNotifications] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
+  const [more, setMore] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [markingAll, setMarkingAll] = useState(false);
   const [markingId, setMarkingId] = useState(null);
 
   const fetchNotifications = useCallback(
-    async ({ showSpinner = false } = {}) => {
+    async ({ showSpinner = false, page = 1 } = {}) => {
       if (!isAuthenticated) return;
       if (showSpinner) setLoading(true);
       setError('');
 
       try {
-        const data = await notificationService.getNotifications({ limit: 15, page: 1 });
-        setNotifications(data.notifications || []);
+        const data = await notificationService.getNotifications({ limit: 15, page });
+        setMore(data.hasMore ? page + 1 : null);
+        setNotifications(prev => page === 1 ? data.notifications :
+          [...new Map([...prev, ...data.notifications].map(item => [item._id, item])).values()]);
         setUnreadCount(data.unreadCount || 0);
       } catch (err) {
         setError(getApiErrorMessage(err, 'Failed to load notifications'));
@@ -39,7 +43,7 @@ const NotificationBell = () => {
 
   // Initial fetch + gentle polling while authenticated
   useEffect(() => {
-    if (!isAuthenticated) return;
+    if (!isAuthenticated || isOpen) return;
     let isMounted = true;
 
     notificationService
@@ -55,7 +59,7 @@ const NotificationBell = () => {
       });
 
     const intervalId = setInterval(() => {
-      if (document.visibilityState === 'visible') {
+      if (!isOpen && document.visibilityState === 'visible') {
         notificationService
           .getNotifications({ limit: 15, page: 1 })
           .then((data) => {
@@ -72,7 +76,7 @@ const NotificationBell = () => {
       isMounted = false;
       clearInterval(intervalId);
     };
-  }, [isAuthenticated]);
+  }, [isAuthenticated, isOpen]);
 
   // Close dropdown on outside click or Escape key
   useEffect(() => {
@@ -133,7 +137,10 @@ const NotificationBell = () => {
       if (notification.type === 'follow' && notification.sender?.id) {
         navigate(`/profile/${notification.sender.id}`);
       } else {
-        navigate('/dashboard');
+        const query = new URLSearchParams();
+        if (notification.commentId) query.set('comment', notification.commentId);
+        if (notification.parentId) query.set('parent', notification.parentId);
+        navigate(notification.post?.id ? '/posts/' + notification.post.id + '?' + query : '/dashboard');
       }
     }
   };
@@ -215,27 +222,7 @@ const NotificationBell = () => {
           <p role="status">{markingId ? 'Marking as read…' : notice}</p>
           <div className="notif-dropdown-body">
             {loading ? (
-              <div className="notif-state-box" role="status">
-                <svg
-                  className="spinner"
-                  width="22"
-                  height="22"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="var(--green)"
-                  strokeWidth="2.5"
-                  aria-hidden="true"
-                >
-                  <circle
-                    cx="12"
-                    cy="12"
-                    r="10"
-                    strokeDasharray="31.4 31.4"
-                    strokeLinecap="round"
-                  />
-                </svg>
-                <span>Loading notifications…</span>
-              </div>
+              <Skeleton compact label="Loading notifications" />
             ) : error ? (
               <div className="notif-state-box notif-state-error" role="alert">
                 <p>⚠️ {error}</p>
@@ -315,6 +302,8 @@ const NotificationBell = () => {
                     </li>
                   );
                 })}
+                {more && <li><button className="btn-outline-sm" onClick={() =>
+                  fetchNotifications({ page: more, showSpinner: true })}>Older notifications</button></li>}
               </ul>
             )}
           </div>
