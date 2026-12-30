@@ -120,7 +120,8 @@ const CommentSection = ({ target, postId, isOpen, onCommentCountChange, parentId
       setComments(prev => [...prev.filter(c => c._id !== newComment._id), newComment]);
       setText('');
       setFeedbackMsg({ type: 'success', text: parentId ? 'Reply posted!' : 'Comment posted!' });
-      if (onCommentCountChange) {
+      if (error) handleRetry();
+      if (onCommentCountChange && !comments.some(row => row._id === newComment._id)) {
         onCommentCountChange((prev) => prev + 1);
       }
     } catch (err) {
@@ -180,7 +181,7 @@ const CommentSection = ({ target, postId, isOpen, onCommentCountChange, parentId
             </span>
             <button
               type="submit"
-              disabled={submitting || !text.trim() || text.length > 300}
+              disabled={loading || submitting || !text.trim() || text.length > 300}
               className="btn-primary-sm btn-submit-comment"
               aria-label={parentId ? 'Submit reply' : 'Submit comment'}
             >

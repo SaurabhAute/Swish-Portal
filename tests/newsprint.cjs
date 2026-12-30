@@ -138,17 +138,23 @@ test('Newsprint ' + slice + ' ' + engine, async (t) => {
     await click('.btn-comment-toggle');
     await p.fill('.comment-textarea','Meet at the library');
     await p.reload();
+    await p.route('**/api/posts/*/comments*', route => route.abort(), {times:1});
     await click('.btn-comment-toggle');
+    await loc('.comments-error').waitFor();
     assert.equal(await loc('.comment-textarea').inputValue(),'Meet at the library');
     await p.context().setOffline(true);
     await click('.btn-submit-comment');
     await loc('.comment-feedback-banner[role=alert]').waitFor();
     await p.context().setOffline(false);
+    const lost = p.waitForEvent('requestfailed', req =>
+      req.method() === 'POST' && req.url().endsWith('/comments'));
     await p.route('**/api/posts/*/comments',async route => {
-      await route.fetch();
+      const response = await route.fetch();
+      assert.equal(response.status(),201);
       await route.abort();
     }, {times:1});
     await click('.btn-submit-comment');
+    await lost;
     await loc('.comment-feedback-banner[role=alert]').waitFor();
     await click('.btn-submit-comment');
     await loc('.comment-item').waitFor();
