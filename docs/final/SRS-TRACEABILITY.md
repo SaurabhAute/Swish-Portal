@@ -29,3 +29,33 @@ Baseline b5949a8. All rows belong to application engineering except campus ident
 |§10 approach|models before interactions|browser, performance, security|Rehearse both roles|
 
 The nine enhancements are product scope, separate from the SRS priorities.
+
+## Final verification against the baseline gaps
+
+|Requirement|Final result and evidence|Residual or owner|
+|---|---|---|
+|FR-01 / AC-01|Identity integration passed campus_admission, auth and campus_ui|Identity teammate, live checks pending|
+|FR-02|Profile PUT, avatar WebP, removal, biography, public filtering, follow totals and account deletion passed media, final and browser all|Historic orphans need inventory|
+|FR-03 / AC-02|Image publishing, retry and refresh passed media and final browser|Real provider pending|
+|FR-04|Feed, stable ties, paging, hidden authors and restoration passed safety and final|Refresh after remote moderation|
+|FR-05 / AC-03|Like, unlike, refetch and preserved reactions passed final and engagement|Local|
+|FR-06 / AC-04|One-level replies, invalid parents, retry and counters passed replies and final|Local|
+|FR-07 / AC-05|Both relationship lists, counts, block behavior passed walkthrough, safety and final|Local|
+|FR-08|Explore, follow toggle, discovery and tags passed browser all and final|Bounded recommendation set|
+|FR-09 / AC-06|Reports, account controls, moderation, restoration and announcements passed admin, restore, safety, final and browser all|Local admin|
+|FR-10|Engagement alerts, reply targeting and hidden parent suppression passed notifications and final|Polling, no push|
+|FR-11|Upload validation, protected media and migration rehearsal passed media and final|Five legacy URLs and live provider pending|
+|FR-12|Responsive layouts passed overflow sweeps|Physical screens pending|
+|NFR-01, NFR-02|Local load completed without errors, see PERFORMANCE-REPORT.md|Production conditions unmeasured|
+|NFR-03|Role, ownership and privacy cases passed. Zero npm findings after refresh|Live assets and secrets management external|
+|NFR-04|Browser offline, reload, lost response and account isolation passed|Per-tab text only|
+|NFR-05|Form and navigation feedback exercised in browser suites|Formal user evaluation pending|
+|NFR-06|Three engines plus installed Chrome and Edge passed new journey|Native Safari and physical devices pending|
+|NFR-07|Chromium axe and targeted keyboard checks passed|Assistive technology review pending|
+|NFR-08|Clean installs, lint, build and tests passed. Setup and architecture linked from README|Ongoing maintenance|
+|§3, §8|MERN, JWT roles, protected uploads, API, React, schema and diagrams delivered|Live demonstration pending|
+|§9, §10|Tested prototype, local performance and two-role guide delivered|Human learning outcomes, demonstration and deployment outside automated verification|
+
+### Product additions beyond mandatory acceptance
+
+SavedPost and discoveryController back the Saved profile tab and protected /posts/:postId. PostTools supplies clipboard fallback, owner revisions and bookmarks. Discovery supplies /search and /hashtags/:tag. NotificationBell and CommentSection link replies. Skeleton handles reduced motion. Explore adds ranked topics and member discovery. See final.test.js and the final browser journey for behavior checks.

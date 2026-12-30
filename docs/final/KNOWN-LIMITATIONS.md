@@ -1,0 +1,10 @@
+# Remaining responsibilities
+
+- **Identity teammate** owns verified admission, Google, Turnstile, real OTP, password recovery, approvals and administrative access. Local tests used doubles. Confirm the intended real campus policy privately before onboarding. No private configuration changed.
+- **Deployment teammate** owns hosting, environment secrets, TLS, SPA history fallback, production indexes, backups, monitoring and a deployed load test. No deployment performed.
+- **Media owner approval** is required for live migration. Five legacy HTTP(S) records were counted read-only. Previously shared public URLs may still work independently. Verify authenticated Cloudinary upload, signed download and cleanup on the real account. New SDK and media flows were tested with mocks.
+- **Data owner** must authorize tag backfill and review historical orphan content. Previously unindexed posts render links but do not enter indexed hashtag lists until backfilled. Profile deletion markers apply going forward. Cleanup of historic references and abandoned assets is a separate operation.
+- **Operational recovery** should reconcile any interrupted account deletion against the deletedmembers ID list. A marker left by a process interruption can hide a still-present account. Confirm the intended deletion state before correction.
+- **Manual checks** remain for physical phones/tablets, native Safari, assistive technology, clipboard permissions, real network interruption and academic acceptance. Desktop engines and automated axe scans cannot cover those conditions.
+- **Scale** remains subject to the limits in the performance report. Tag summaries return up to 20 topics. Search is literal. Existing rendered data refreshes on navigation or reload. There is no real-time moderation push.
+- **Recovery** is best effort within a browser tab. Session storage can be blocked or cleared. Drafts are scoped by account and expire on retrieval after a day. No raw image survives refresh. Reselect the original file and check the feed after uncertain writes. A disconnected session revalidation can require a new login under the existing authentication implementation.
