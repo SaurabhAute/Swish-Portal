@@ -152,3 +152,19 @@ test('profile changes persist, public data stays minimal and both sides see foll
     assert.equal((await call(v,'users/'+v.id+'/following')).body.total,expected);
   }
 });
+
+test('profile deletion hides retained references including tags, media and alerts', async () => {
+  const viewer = await person(), author = await person();
+  const entry = await post(author);
+  entry.caption = '#Farewell';
+  entry.imageUrl = '/media/posts/' + entry.id;
+  await entry.save();
+  await call(viewer,'posts/'+entry.id+'/save','put').expect(200);
+  await call(author,'users/'+viewer.id+'/follow','post').expect(200);
+  await call(author,'users/profile','delete').expect(200);
+  await call(viewer,'posts/'+entry.id).expect(404);
+  await call(viewer,'media/posts/'+entry.id).expect(404);
+  assert.equal((await call(viewer,'posts/discover')).body.posts.length,0);
+  assert.equal((await call(viewer,'posts/discover?kind=tag&q=farewell')).body.posts.length,0);
+  assert.equal((await call(viewer,'notifications')).body.unreadCount,0);
+});

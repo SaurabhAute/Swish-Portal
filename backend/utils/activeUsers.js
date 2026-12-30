@@ -9,13 +9,15 @@ function suspensionMessage(user) {
 
 async function visibility(user) {
   const owner = user._id;
-  const [hidden, preferences] = await Promise.all([
+  const [hidden, preferences, deleted] = await Promise.all([
     User.distinct('_id', { $or: [
       { isEmailVerified: { $ne: true } }, { isDisabled: true }, { 'suspension.until': { $gt: new Date() } },
       ...(user.role === 'admin' ? [] : [{ role: 'admin' }]),
     ] }),
-    Preference.find({ $or: [{ owner }, { target: owner, kind: 'block' }] }).lean(),
+    Preference.find({ $or: [{ owner }, { target: owner, kind: 'block' }] }).select('owner target kind').lean(),
+    require('../models/DeletedMember').distinct('_id'),
   ]);
+  for (const id of deleted) hidden.push(id);
   const muted = [];
   for (const row of preferences) {
     if (row.kind === 'mute') muted.push(row.target);
