@@ -1,3 +1,4 @@
+import PostTools, { Caption } from './PostTools';
 import PostImage from '../components/PostImage';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -13,7 +14,9 @@ import CommentSection from './CommentSection';
  *   onDelete   - callback(postId) when the user deletes their own post
  *
  */
-const PostCard = ({ post, onDelete }) => {
+const PostCard = ({ post: original, onDelete, onUnsave, target }) => {
+  const [edited, onEdit] = useState(null);
+  const post = edited || original;
   const { user } = useAuth();
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -33,7 +36,7 @@ const PostCard = ({ post, onDelete }) => {
   const [likeError, setLikeError] = useState('');
 
   // Comments state (Person 3 - FR-06, AC-04)
-  const [showComments, setShowComments] = useState(false);
+  const [showComments, setShowComments] = useState(Boolean(target));
   const [commentCount, setCommentCount] = useState(post.commentCount || 0);
 
   const isLiked = optimisticLike !== null ? optimisticLike.liked : Boolean(post.likedByMe);
@@ -194,10 +197,11 @@ const PostCard = ({ post, onDelete }) => {
       {/* ── Caption ────────────────────────────── */}
       {post.caption && (
         <div className="post-caption">
-          <span className="post-caption-author">{authorName}</span> {post.caption}
+          <span className="post-caption-author">{authorName}</span> <Caption post={post} />
         </div>
       )}
 
+      <PostTools post={post} owner={isOwner} onEdit={onEdit} onUnsave={onUnsave} />
       {/* ── Engagement Row ──────────────────────────── */}
       <div className="post-engagement-row">
         {likeError && (
@@ -351,6 +355,7 @@ const PostCard = ({ post, onDelete }) => {
       {/* ── Comment Section (Person 3) ──────────── */}
       <CommentSection
         postId={post._id}
+        target={target}
         isOpen={showComments}
         onCommentCountChange={setCommentCount}
       />

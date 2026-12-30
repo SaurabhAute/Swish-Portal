@@ -24,7 +24,7 @@ async function visibility(user) {
   const quiet = [...hidden, ...muted];
   const excluded = new Set(hidden.map(String));
   return {
-    hidden, quiet, muted, excludes: id => excluded.has(String(id).toLowerCase()),
+    owner, hidden, quiet, muted, excludes: id => excluded.has(String(id).toLowerCase()),
     people: { $nin: hidden }, feed: { $nin: quiet },
   };
 }
@@ -32,13 +32,18 @@ async function visibility(user) {
 async function engagement(posts, policy) {
   if (!policy || !posts.length) return;
   const visible = { postId: { $in: posts.map(p => p._id) }, authorId: policy.feed, isRemoved: { $ne: true } };
-  const parents = await Comment.distinct('_id', { ...visible, parentId: null });
+  const [parents, saved] = await Promise.all([
+    Comment.distinct('_id', { ...visible, parentId: null }),
+    require('../models/SavedPost').distinct('post', { user: policy.owner, post: visible.postId }),
+  ]);
+  const bookmarks = new Set(saved.map(String));
   const counts = await Comment.aggregate([
     { $match: { ...visible, $or: [{ parentId: null }, { parentId: { $in: parents } }] } },
     { $group: { _id: '$postId', total: { $sum: 1 } } },
   ]);
   const totals = new Map(counts.map(c => [String(c._id), c.total]));
   for (const post of posts) {
+    post.saved = bookmarks.has(String(post._id));
     post.likes = (post.likes || []).filter(id => !policy.excludes(id));
     post.commentCount = totals.get(String(post._id)) || 0;
   }

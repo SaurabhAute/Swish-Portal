@@ -1,3 +1,4 @@
+import useDraft from '../useDraft';
 import { useState, useRef, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { postService } from '../services/api';
@@ -9,12 +10,11 @@ const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 
 const PostUpload = () => {
   const navigate = useNavigate();
-  const request = useRef(null);
   const fileInputRef = useRef(null);
 
   const [imageFile, setImageFile] = useState(null);
   const [imagePreview, setImagePreview] = useState('');
-  const [caption, setCaption] = useState('');
+  const [caption, setCaption, retryId] = useDraft('caption');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
@@ -81,10 +81,10 @@ const PostUpload = () => {
     setLoading(true);
 
     try {
-      if (request.current?.image !== imageFile || request.current.caption !== caption) {
-        request.current = { image: imageFile, caption, id: crypto.randomUUID() };
-      }
-      await postService.createPost(imageFile, caption, request.current.id);
+      const id = retryId || crypto.randomUUID();
+      setCaption(caption, id);
+      await postService.createPost(imageFile, caption, id);
+      setCaption('');
       setSuccess('Post created successfully! Redirecting to feed…');
     } catch (err) {
       setError(err.response?.data?.message || 'Failed to create post. Please try again.');
@@ -116,7 +116,7 @@ const PostUpload = () => {
           )}
 
           <form onSubmit={handleSubmit}>
-            {/* Image Upload */}
+            {caption && !imageFile && <p role="status">Caption retained. Select the image again before publishing.</p>}
             <div className="avatar-edit-section">
               <label className="section-label" htmlFor="post-image-input">
                 Photo <span style={{ color: 'var(--error)' }}>*</span>

@@ -1,12 +1,18 @@
 import { useState, useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Compass, LayoutList, Menu, Plus, Shield, UserRound, X } from 'lucide-react';
+import { Search, Compass, LayoutList, Menu, Plus, Shield, UserRound, X } from 'lucide-react';
 import { useAuth } from '../context/useAuth';
 import NotificationBell from './NotificationBell';
 import '../styles/signed-in-nav.css';
 
 const Navbar = ({ isOtherProfile = false, notificationSlot = null }) => {
-  const { user, logout } = useAuth();
+  const { user, logout: signOut } = useAuth();
+  function logout() {
+    try {
+      Object.keys(sessionStorage).filter(key => key.startsWith('swish.draft.'))
+        .forEach(key => sessionStorage.removeItem(key));
+    } finally { signOut(); }
+  }
   const location = useLocation();
   const pathname = location.pathname;
   const [openForPath, setOpenForPath] = useState(null);
@@ -36,6 +42,7 @@ const Navbar = ({ isOtherProfile = false, notificationSlot = null }) => {
   const navItems = [
     { to: '/dashboard', label: 'Feed', icon: LayoutList, active: pathname === '/dashboard' },
     { to: '/explore', label: 'Explore', icon: Compass, active: pathname === '/explore' },
+    { to: '/search', label: 'Search', icon: Search, active: pathname === '/search' },
     { to: '/create', label: 'Create', icon: Plus, active: pathname === '/create' },
     {
       to: '/profile',

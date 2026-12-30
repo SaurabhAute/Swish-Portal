@@ -1,3 +1,4 @@
+import Skeleton from '../components/Skeleton';
 import { useState, useEffect, useRef, useLayoutEffect } from 'react';
 import { useNavigate, Link, useParams } from 'react-router-dom';
 import { useAuth } from '../context/useAuth';
@@ -9,6 +10,7 @@ import {
   getFollowers,
   getFollowing,
 } from '../services/api';
+import { Saved } from './Discovery';
 import PostCard from '../components/PostCard';
 import { Preferences } from '../components/MemberSafety';
 import Navbar from '../components/Navbar';
@@ -53,6 +55,23 @@ const ProfilePage = () => {
 
   // State for viewing another user
   const [otherUser, setOtherUser] = useState(null);
+  const [mineCursor, setMineCursor] = useState(null);
+  const [otherCursor, setOtherCursor] = useState(null);
+  const [paging, setPaging] = useState(false);
+  const [pageError, setPageError] = useState('');
+  async function morePosts(other) {
+    setPaging(true);
+    setPageError('');
+    try {
+      const data = await postService.getUserPosts(other ? id : currentUserId,
+        { cursor: other ? otherCursor : mineCursor });
+      const append = other ? setOtherUserPosts : setMyPosts;
+      append(rows => [...rows, ...data.posts]);
+      if (other) setOtherCursor(data.nextCursor);
+      else setMineCursor(data.nextCursor);
+    } catch { setPageError('Could not load more posts. Try again.'); }
+    finally { setPaging(false); }
+  }
   const [otherUserPosts, setOtherUserPosts] = useState([]);
   const [loadingOther, setLoadingOther] = useState(true);
   const [otherError, setOtherError] = useState('');
@@ -131,6 +150,7 @@ const ProfilePage = () => {
         if (isMounted) {
           setOtherUser(userData.user);
           setOtherUserPosts(postsData.posts || []);
+          setOtherCursor(postsData.nextCursor);
           setOtherIsFollowing(Boolean(userData.user?.isFollowing));
           setOtherFollowersCount(userData.user?.followersCount || 0);
           setOtherFollowingCount(userData.user?.followingCount || 0);
@@ -211,6 +231,21 @@ const ProfilePage = () => {
     }
   };
 
+  async function moreFollows() {
+    const { type, targetUserId, page } = followModal;
+    setFollowModal(prev => ({ ...prev, pending: true }));
+    try {
+      const method = type === 'followers' ? getFollowers : getFollowing;
+      const result = await method(targetUserId, { page: page + 1 });
+      setFollowModal(prev => prev.targetUserId !== targetUserId || prev.type !== type ? prev : ({
+        ...prev, users: [...prev.users, ...result.users], page: result.page,
+        pending: false, hasMore: result.hasMore, moreError: '',
+      }));
+    } catch {
+      setFollowModal(prev => ({ ...prev, pending: false, moreError: 'Loading failed. Try again.' }));
+    }
+  }
+
   const openFollowModal = async (type, targetUserId, displayName) => {
     const title =
       type === 'followers'
@@ -232,7 +267,7 @@ const ProfilePage = () => {
 
       setFollowModal((prev) => ({
         ...prev,
-        users: res.users || [],
+        users: res.users || [], targetUserId, page: res.page, hasMore: res.hasMore,
         loading: false,
       }));
     } catch (err) {
@@ -265,6 +300,7 @@ const ProfilePage = () => {
       .then((data) => {
         if (isMounted) {
           setMyPosts(data.posts || []);
+          setMineCursor(data.nextCursor);
         }
       })
       .catch((err) => {
@@ -312,6 +348,7 @@ const ProfilePage = () => {
   };
 
   const handleRemoveAvatar = () => {
+    if (fileInputRef.current) fileInputRef.current.value = '';
     setFormData((prev) => ({ ...prev, avatar: '' }));
   };
 
@@ -418,21 +455,7 @@ const ProfilePage = () => {
       {isOtherUser ? (
         <main id="main-content" className="profile-main-container">
           {loadingOther ? (
-            <div className="feed-loading" role="status">
-              <svg
-                className="spinner"
-                width="32"
-                height="32"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="var(--green)"
-                strokeWidth="2.5"
-                aria-hidden="true"
-              >
-                <circle cx="12" cy="12" r="10" strokeDasharray="31.4 31.4" strokeLinecap="round" />
-              </svg>
-              <p>Loading profile…</p>
-            </div>
+            <Skeleton />
           ) : otherError ? (
             <div className="feed-error" role="alert">
               <p>{otherError}</p>
@@ -502,7 +525,7 @@ const ProfilePage = () => {
                         {otherFollowingCount} Following
                       </button>
                       <span className="meta-tag">
-                        {otherUserPosts.length} {otherUserPosts.length === 1 ? 'post' : 'posts'}
+                        {otherUserPosts.length}{otherCursor ? '+' : ''} {otherUserPosts.length === 1 ? 'post' : 'posts'}
                       </span>
                     </div>
                   </div>
@@ -533,6 +556,9 @@ const ProfilePage = () => {
                     {otherUserPosts.map((post) => (
                       <PostCard key={post._id} post={post} onDelete={handleDeletePost} />
                     ))}
+                    {pageError && <p role="alert">{pageError}</p>}
+                    {otherCursor && <button className="btn-outline" disabled={paging}
+                      onClick={() => morePosts(true)}>Load more posts</button>}
                   </div>
                 )}
               </section>
@@ -609,6 +635,7 @@ const ProfilePage = () => {
               >
                 My Posts
               </button>
+
               <button
                 className={`tab-btn ${activeTab === 'security' ? 'tab-btn-active' : ''}`}
                 aria-pressed={activeTab === 'security'}
@@ -623,6 +650,8 @@ const ProfilePage = () => {
               >
                 Account Settings
               </button>
+              <button className={'tab-btn ' + (activeTab === 'saved' ? 'tab-btn-active' : '')}
+                aria-pressed={activeTab === 'saved'} onClick={() => setActiveTab('saved')}>Saved</button>
             </div>
           </div>
 
@@ -665,7 +694,7 @@ const ProfilePage = () => {
                         type="file"
                         ref={fileInputRef}
                         onChange={handleAvatarFile}
-                        accept="image/*"
+                        accept="image/png,image/jpeg,image/webp,image/gif"
                         style={{ display: 'none' }}
                       />
                       <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
@@ -686,24 +715,10 @@ const ProfilePage = () => {
                           </button>
                         )}
                       </div>
-                      <span className="field-hint">Supports PNG, JPG, GIF up to 2MB</span>
+                      <span className="field-hint">Still PNG, JPG, WebP or GIF up to 2 MB</span>
                     </div>
                   </div>
 
-                  <div className="url-avatar-input" style={{ marginTop: '1rem' }}>
-                    <label htmlFor="profile-1" className="field-sublabel">
-                      Or enter photo URL
-                    </label>
-                    <input
-                      id="profile-1"
-                      type="url"
-                      name="avatar"
-                      placeholder="https://example.com/my-photo.jpg"
-                      value={formData.avatar}
-                      onChange={handleProfileChange}
-                      className="styled-text-input"
-                    />
-                  </div>
                 </div>
 
                 {/* Basic Info Fields */}
@@ -779,7 +794,7 @@ const ProfilePage = () => {
             </div>
           )}
 
-          {/* Tab 2: My Posts */}
+          {activeTab === 'saved' && <Saved />}
           {activeTab === 'posts' && (
             <div className="tab-pane-card">
               <div className="pane-header">
@@ -792,27 +807,7 @@ const ProfilePage = () => {
                   {postError} <button onClick={() => window.location.reload()}>Retry</button>
                 </div>
               ) : loadingMyPosts ? (
-                <div className="feed-loading" role="status">
-                  <svg
-                    className="spinner"
-                    width="32"
-                    height="32"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="var(--green)"
-                    strokeWidth="2.5"
-                    aria-hidden="true"
-                  >
-                    <circle
-                      cx="12"
-                      cy="12"
-                      r="10"
-                      strokeDasharray="31.4 31.4"
-                      strokeLinecap="round"
-                    />
-                  </svg>
-                  <p>Loading your posts…</p>
-                </div>
+                <Skeleton />
               ) : myPosts.length === 0 ? (
                 <div className="feed-empty">
                   <div className="feed-empty-icon">📷</div>
@@ -836,6 +831,9 @@ const ProfilePage = () => {
                   {myPosts.map((post) => (
                     <PostCard key={post._id} post={post} onDelete={handleDeletePost} />
                   ))}
+                    {pageError && <p role="alert">{pageError}</p>}
+                    {mineCursor && <button className="btn-outline" disabled={paging}
+                      onClick={() => morePosts(false)}>Load more posts</button>}
                 </div>
               )}
             </div>
@@ -1132,6 +1130,9 @@ const ProfilePage = () => {
                       </Link>
                     );
                   })}
+                  {followModal.moreError && <p role="alert">{followModal.moreError}</p>}
+                  {followModal.hasMore && <button disabled={followModal.pending} className="btn-outline"
+                    onClick={moreFollows}>Load more members</button>}
                 </div>
               )}
             </div>

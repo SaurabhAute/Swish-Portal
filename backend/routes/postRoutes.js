@@ -16,6 +16,12 @@ const uploadImage = require('../middleware/uploadImage');
 
 // All post routes require authentication
 router.use(verifyToken);
+const discovery = require('../controllers/discoveryController');
+router.get('/discover', discovery.list);
+router.get('/:id', discovery.detail);
+router.patch('/:id', discovery.detail);
+router.put('/:id/save', discovery.save);
+router.delete('/:id/save', discovery.save);
 
 // POST /api/posts — create a new post (multipart/form-data with "image" field)
 router.post('/', uploadImage, createPost);

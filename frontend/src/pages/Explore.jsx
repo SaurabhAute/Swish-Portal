@@ -1,6 +1,8 @@
-import { useState, useEffect } from 'react';
+import Skeleton from '../components/Skeleton';
+import { useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { exploreService, postService, followUser, unfollowUser } from '../services/api';
+import { TrendingTags } from './Discovery';
 import PostCard from '../components/PostCard';
 import Navbar from '../components/Navbar';
 
@@ -34,7 +36,9 @@ const Explore = () => {
   };
 
   // Load suggested users
+  const latest = useRef(0);
   const loadSuggestedUsers = async (searchText = '') => {
+    const version = ++latest.current;
     setUsersLoading(true);
     setUsersError('');
 
@@ -44,11 +48,13 @@ const Explore = () => {
         search: searchText,
       });
 
+      if (version !== latest.current) return;
       setUsers(data.users || []);
     } catch (error) {
+      if (version !== latest.current) return;
       setUsersError(error.response?.data?.message || 'Failed to load suggested users');
     } finally {
-      setUsersLoading(false);
+      if (version === latest.current) setUsersLoading(false);
     }
   };
 
@@ -139,6 +145,7 @@ const Explore = () => {
         </section>
 
         {/* Suggested Users */}
+        <TrendingTags />
         <section className="explore-users-section">
           <div className="explore-section-heading">
             <div>
@@ -163,9 +170,7 @@ const Explore = () => {
           </div>
 
           {usersLoading ? (
-            <div className="feed-loading">
-              <p>Finding people...</p>
-            </div>
+            <Skeleton />
           ) : usersError ? (
             <div className="feed-error" role="alert">
               <p>{usersError}</p>
@@ -250,9 +255,7 @@ const Explore = () => {
           </div>
 
           {postsLoading ? (
-            <div className="feed-loading">
-              <p>Loading trending posts...</p>
-            </div>
+            <Skeleton />
           ) : postsError ? (
             <div className="feed-error" role="alert">
               <p>{postsError}</p>
