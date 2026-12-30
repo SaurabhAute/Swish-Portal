@@ -4,7 +4,7 @@ const pw = require('playwright');
 const assert = require('node:assert/strict');
 const [slice = 'all', engine = 'chromium'] = process.argv.slice(2);
 assert.ok(['chromium', 'webkit', 'firefox'].includes(engine));
-assert.ok(['all', 'A', 'B', 'C', 'D', 'safety'].includes(slice));
+assert.ok(['all', 'A', 'B', 'C', 'D', 'final', 'safety'].includes(slice));
 test('Newsprint ' + slice + ' ' + engine, async (t) => {
   const violations = [];
   process.env.VITE_API_URL = '/api';
@@ -32,7 +32,7 @@ test('Newsprint ' + slice + ' ' + engine, async (t) => {
   await item.save();
   await call(author, 'users/' + admin.id + '/follow', 'post').expect(404);
   await require('../backend/models/Notification').create({ recipient: admin.id, sender: author.id, type: 'follow' });
-  const browser = await pw[engine].launch();
+  const browser = await pw[engine].launch(process.env.SWISH_CHANNEL ? { channel: process.env.SWISH_CHANNEL } : {});
   t.after(() => browser.close());
   const p = await browser.newPage({ reducedMotion: 'reduce' });
   p.setDefaultTimeout(8000);
@@ -59,7 +59,7 @@ test('Newsprint ' + slice + ' ' + engine, async (t) => {
   const scan = async (name) => {
     await p.evaluate(() => document.fonts.ready);
     await p.setViewportSize({ width: 1280, height: 900 });
-    for (const width of [320, 390, 640, 768, 1024, 1440]) {
+    for (const width of [320, 375, 390, 430, 640, 768, 1024, 1280, 1920, 1440]) {
       await p.setViewportSize({ width, height: width === 768 ? 1024 : 900 });
       await p.waitForTimeout(70);
       const extra = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
@@ -86,12 +86,116 @@ test('Newsprint ' + slice + ' ' + engine, async (t) => {
       );
       if (issues.length) violations.push({ name, issues });
     }
+    if (slice === 'final' && engine === 'chromium' && !process.env.SWISH_CHANNEL) {
+      await p.screenshot({ path: 'docs/final/screenshots/'+name+'.png' });
+    }
     console.log(engine, name, 'checked');
   };
+  if (slice === 'final') {
+    const member = await person({profile:{firstName:'June', lastName:'Park'}});
+    const signIn = async user => {
+      // Use a same-origin static document so no in-flight session refresh can
+      // overwrite the synthetic identity during account switching.
+      await p.goto(base + '/sunset.svg');
+      await p.evaluate(token => {
+        localStorage.clear();
+        localStorage.setItem('swish_token', token);
+      },user.token);
+      await go('/dashboard');
+      await loc('.post-card').waitFor();
+    };
+    const button = name => p.getByRole('button',{name,exact:true}).first();
+    await signIn(author);
+    await button('Edit post').click();
+    await p.fill('.paper-edit textarea','Library roof at golden hour. #CampusLife');
+    await button('Save changes').click();
+    await p.getByText('Caption updated.').waitFor();
+    await signIn(member);
+    await button('Save').click();
+    await p.getByText('Saved to your profile.').waitFor();
+    await button('Copy link').click();
+    await p.getByText(/Link copied|Copy the selected/).waitFor();
+    await go('/profile');
+    await click('.tab-btn:last-child');
+    await loc('.post-card').waitFor();
+    await scan('saved');
+    await click('.post-tools a');
+    await p.waitForURL('**/posts/'+item.id);
+    await p.reload();
+    await loc('.post-caption a').waitFor();
+    await scan('post');
+    await click('.post-caption a');
+    await p.waitForURL('**/hashtags/campuslife');
+    await loc('.post-card').waitFor();
+    await scan('hashtag');
+    await go('/search');
+    await p.fill('#campus-search','library');
+    await loc('.post-card').waitFor();
+    await scan('search');
+    await loc('.post-tools a').focus();
+    await p.keyboard.press('Enter');
+    await p.waitForURL('**/posts/'+item.id);
+    await click('.btn-comment-toggle');
+    await p.fill('.comment-textarea','Meet at the library');
+    await p.reload();
+    await p.route('**/api/posts/*/comments*', route => route.abort(), {times:1});
+    await click('.btn-comment-toggle');
+    await loc('.comments-error').waitFor();
+    assert.equal(await loc('.comment-textarea').inputValue(),'Meet at the library');
+    await p.context().setOffline(true);
+    await click('.btn-submit-comment');
+    await loc('.comment-feedback-banner[role=alert]').waitFor();
+    await p.context().setOffline(false);
+    const lost = p.waitForEvent('requestfailed', req =>
+      req.method() === 'POST' && req.url().endsWith('/comments'));
+    await p.route('**/api/posts/*/comments',async route => {
+      const response = await route.fetch();
+      assert.equal(response.status(),201);
+      await route.abort();
+    }, {times:1});
+    await click('.btn-submit-comment');
+    await lost;
+    await loc('.comment-feedback-banner[role=alert]').waitFor();
+    await click('.btn-submit-comment');
+    await loc('.comment-item').waitFor();
+    const comments = (await call(member,'posts/'+item.id+'/comments')).body.comments;
+    assert.equal(comments.length,1);
+    await call(author,'posts/'+item.id+'/comments','post').send({
+      parentId:comments[0]._id,text:'See you there'
+    }).expect(201);
+    await click('.notif-bell-btn');
+    await click('.notif-item-main');
+    await loc('[data-highlight=true]').waitFor();
+    await scan('reply');
+    await go('/create');
+    await p.fill('#post-caption','Open day');
+    await p.reload();
+    assert.equal(await loc('#post-caption').inputValue(),'Open day');
+    await signIn(author);
+    await go('/create');
+    assert.equal(await loc('#post-caption').inputValue(),'');
+    await signIn(member);
+    await go('/create');
+    const images = require('../backend/utils/images');
+    images.store = async () => 'fixture';
+    images.download = async () => require('../backend/node_modules/sharp')('frontend/src/assets/hero.png').webp().toBuffer();
+    await p.setInputFiles('#post-image-input','frontend/src/assets/hero.png');
+    await p.context().setOffline(true);
+    await click('form button[type=submit]');
+    await loc('.notif-error').waitFor();
+    await p.context().setOffline(false);
+    await click('form button[type=submit]');
+    await loc('.post-card').waitFor();
+    await p.reload();
+    await p.getByText('Open day',{exact:false}).first().waitFor();
+    return assert.deepEqual(violations,[]);
+  }
   if (slice === 'safety') {
     const viewer = await person({ profile: { firstName: 'June' } });
     const signIn = async account => {
-      await p.goto(base + '/login');
+      // Use a same-origin static document so no in-flight session refresh can
+      // overwrite the synthetic identity during account switching.
+      await p.goto(base + '/sunset.svg');
       await p.evaluate(token => {
         localStorage.clear();
         localStorage.setItem('swish_token', token);

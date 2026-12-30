@@ -1,3 +1,4 @@
+import Skeleton from '../components/Skeleton';
 import { useState, useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/useAuth';
@@ -72,7 +73,7 @@ const Feed = () => {
     setLoadingMore(true);
     try {
       const data = await postService.getFeed({ limit: 10, cursor: nextCursor });
-      setPosts((prev) => [...prev, ...data.posts]);
+      setPosts(prev => [...new Map([...prev, ...data.posts].map(post => [post._id, post])).values()]);
       setNextCursor(data.nextCursor);
       setHasMore(data.hasMore);
     } catch (err) {
@@ -124,21 +125,7 @@ const Feed = () => {
 
         {/* ── Feed Content ─────────────────────── */}
         {loading ? (
-          <div className="feed-loading" role="status" aria-label="Loading feed">
-            <svg
-              className="spinner"
-              width="32"
-              height="32"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="var(--green)"
-              strokeWidth="2.5"
-              aria-hidden="true"
-            >
-              <circle cx="12" cy="12" r="10" strokeDasharray="31.4 31.4" strokeLinecap="round" />
-            </svg>
-            <p>Loading feed…</p>
-          </div>
+          <Skeleton />
         ) : error ? (
           <div className="feed-error" role="alert">
             <p>⚠️ {error}</p>

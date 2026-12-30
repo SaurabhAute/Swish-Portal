@@ -120,7 +120,7 @@ const getFollowers = async (req, res) => {
     const skip = (page - 1) * limit;
 
     const follows = await Follow.find({ followingId: id, ...(req.visibility && { followerId: req.visibility.people }) })
-      .sort({ createdAt: -1 })
+      .sort({ createdAt: -1, _id: -1 })
       .skip(skip)
       .limit(limit)
       .populate({
@@ -171,7 +171,7 @@ const getFollowing = async (req, res) => {
     const skip = (page - 1) * limit;
 
     const follows = await Follow.find({ followerId: id, ...(req.visibility && { followingId: req.visibility.people }) })
-      .sort({ createdAt: -1 })
+      .sort({ createdAt: -1, _id: -1 })
       .skip(skip)
       .limit(limit)
       .populate({

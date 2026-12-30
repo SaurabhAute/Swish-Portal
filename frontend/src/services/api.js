@@ -425,7 +425,7 @@ export const notificationService = {
 
 
 export const announcements = {
-  list: async () => (await api.get('/announcements')).data.announcements,
+  list: async cursor => (await api.get('/announcements', { params: { cursor } })).data,
   save: async ({ _id, __v, title, body, requestId }, remove) => (await api.request({
     url: '/admin/announcements' + (_id ? '/' + _id : ''),
     method: remove ? 'delete' : _id ? 'patch' : 'post',
@@ -437,3 +437,15 @@ export async function loadMedia(path, signal) {
   const response = await api.get(path, { responseType: 'blob', signal });
   return URL.createObjectURL(response.data);
 }
+
+export const discovery = {
+  page: async (kind, q, cursor, signal) => (await api.get(
+    kind === 'single' ? '/posts/' + encodeURIComponent(q) : '/posts/discover',
+    { params: kind === 'single' ? {} : { kind, q, cursor }, signal },
+  )).data,
+  save: async (id, saved) => (await api.request({
+    method: saved ? 'put' : 'delete', url: '/posts/' + id + '/save',
+  })).data,
+  edit: async (id, caption, revision) =>
+    (await api.patch('/posts/' + id, { caption, revision })).data.posts[0],
+};

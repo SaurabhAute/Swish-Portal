@@ -45,12 +45,22 @@ const createPost = async (req, res) => {
     }
     const _id = new mongoose.Types.ObjectId();
     const imagePublicId = await images.store(buffer);
-    const post = await Post.create({
+    let post;
+    try {
+      post = await Post.create({
       _id, authorId, requestId,
       imageUrl: '/media/posts/' + _id,
       imagePublicId,
       caption,
-    });
+      });
+    } catch (err) {
+      // A duplicate key is a definitive rejection. Never delete on an ambiguous write.
+      if (err.code === 11000) {
+        await cloudinary.uploader.destroy(imagePublicId, { type: 'authenticated' })
+          .catch(() => console.warn('Unreferenced upload needs reconciliation.'));
+      } else console.warn('Check upload inventory after uncertain post write.');
+      throw err;
+    }
 
     // Populate author summary for the response
     await post.populate({
@@ -297,6 +307,10 @@ function formatPost(post, currentUserId) {
     imageUrl: post.imageUrl,
 
     caption: post.caption,
+    tags: post.tags || require('../utils/tags')(post.caption || ''),
+    saved: Boolean(post.saved),
+    revision: post.revision || 0,
+    editedAt: post.editedAt || null,
     likeCount: likesArray.length,
     likedByMe,
     commentCount: post.commentCount || 0,
@@ -308,7 +322,7 @@ function formatPost(post, currentUserId) {
 async function media(req, res) {
   const { id } = req.params;
   if (!mongoose.isObjectIdOrHexString(id)) return res.status(400).json({ message: 'Invalid post ID.' });
-  const post = await Post.findById(id).lean();
+  const post = await Post.findById(id).select('authorId imageUrl imagePublicId isRemoved').lean();
   if (!post || post.imageUrl !== '/media/posts/' + id ||
       (req.user.role !== 'admin' && (post.isRemoved || req.visibility.excludes(post.authorId)))) {
     return res.status(404).json({ message: 'Post not found' });
@@ -322,6 +336,7 @@ async function media(req, res) {
 }
 
 module.exports = {
+  formatPost,
   media,
   createPost,
   getFeed,

@@ -1,0 +1,24 @@
+.discovery, .result-block, .discovery-tags, .post-caption, .paper-edit { overflow-wrap: anywhere; min-width: 0; }
+.discovery h1 { margin: 1rem 0; font-size: clamp(2rem,6vw,4rem); letter-spacing: -.055em; }
+.discovery h2, .discovery-tags h2 { margin: 1.4rem 0 .6rem; }
+.discovery a, .discovery-tags a, .post-tools a, .post-caption a, .result-person { color: #963021; font-weight: 700; text-underline-offset: .18em; }
+.discovery-tags { margin-bottom: 2rem; padding-bottom: 1.25rem; border-bottom: 1px solid #18392b55; }
+.tag-strip, .post-tools { display: flex; align-items: center; flex-wrap: wrap; gap: .55rem; margin: .8rem 0; }
+.tag-strip a, .result-person { display: inline-block; padding: .55rem .85rem; border: 1px solid currentColor; border-radius: 2rem; text-decoration: none; }
+.result-person { margin: .25rem; }
+.tag-strip a:hover, .result-person:hover, .tag-strip button[aria-pressed=true], .post-tools button[aria-pressed=true] { background: #18392b; color: #fff8e7; }
+.discovery input, .post-tools input, .paper-edit textarea { display:block; width:100%; min-width:0; border:1px solid; padding:.8rem; font:inherit; color:inherit; background:transparent; border-radius:.55rem; margin:.45rem 0; }
+.post-tools, .paper-edit { padding: 0 1rem; font-size:.9rem; }
+.post-tools button { display:inline-flex; gap:.3rem; align-items:center; min-height:36px; }
+.post-tools a { margin-right:auto; }
+.post-caption { white-space:pre-wrap; }
+.paper-loader { padding:1rem; animation: breathe 1.5s ease-in-out infinite alternate; }
+.paper-loader i { display:block; height:1rem; width:45%; background:#18392b25; margin:.6rem 0; border-radius:.4rem; }
+.paper-loader i:nth-child(2) { width:100%; height:clamp(10rem,35vw,22rem); }
+.paper-loader.compact i:nth-child(2) { height:1rem; }
+.paper-loader i:last-child { width:75%; }
+@keyframes breathe { from { opacity:.45; } to { opacity:1; } }
+@media (prefers-reduced-motion:reduce) { .paper-loader { animation:none; } }
+@media (max-width:1180px) { .signed-in-nav .nav-username { display:none; } }
+
+.comment-item[data-highlight=true] { border-left:4px solid #b53622; background:#edb63e30; scroll-margin-top:7rem; }

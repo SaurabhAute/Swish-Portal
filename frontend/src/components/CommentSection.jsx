@@ -1,3 +1,5 @@
+import Skeleton from '../components/Skeleton';
+import useDraft from '../useDraft';
 import { useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../context/useAuth';
@@ -13,10 +15,10 @@ import { getComments, addComment, deleteComment } from '../services/api';
  * - Instant update on new comment submission
  * - Author-only delete with confirmation
  */
-const CommentSection = ({ postId, isOpen, onCommentCountChange, parentId, onCancel }) => {
+const CommentSection = ({ target, postId, isOpen, onCommentCountChange, parentId, onCancel }) => {
   const { user } = useAuth();
-  const request = useRef(null);
-  const [thread, setThread] = useState(null);
+  const [thread, setThread] = useState(target?.parent || null);
+  const focusId = parentId ? target?.id : target?.parent || target?.id;
   const [comments, setComments] = useState([]);
   const [loading, setLoading] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -25,7 +27,7 @@ const CommentSection = ({ postId, isOpen, onCommentCountChange, parentId, onCanc
   const [error, setError] = useState('');
 
   // Comment input form
-  const [text, setText] = useState('');
+  const [text, setText, retryId] = useDraft(postId + '.' + (parentId || 'comment'));
   const [submitting, setSubmitting] = useState(false);
   const [feedbackMsg, setFeedbackMsg] = useState({ type: '', text: '' });
 
@@ -44,7 +46,7 @@ const CommentSection = ({ postId, isOpen, onCommentCountChange, parentId, onCanc
     setLoading(true);
     setError('');
 
-    getComments(postId, { parentId, limit: 10 })
+    getComments(postId, { parentId, limit: 10, target: focusId })
       .then((data) => {
         if (isMounted) {
           setComments(data.comments || []);
@@ -67,12 +69,12 @@ const CommentSection = ({ postId, isOpen, onCommentCountChange, parentId, onCanc
     return () => {
       isMounted = false;
     };
-  }, [isOpen, postId, parentId]);
+  }, [isOpen, postId, parentId, focusId]);
 
   const handleRetry = () => {
     setLoading(true);
     setError('');
-    getComments(postId, { parentId, limit: 10 })
+    getComments(postId, { parentId, limit: 10, target: focusId })
       .then((data) => {
         setComments(data.comments || []);
         setNextCursor(data.nextCursor);
@@ -111,14 +113,15 @@ const CommentSection = ({ postId, isOpen, onCommentCountChange, parentId, onCanc
     setFeedbackMsg({ type: '', text: '' });
 
     try {
-      if (request.current?.text !== trimmed) request.current = { text: trimmed, id: crypto.randomUUID() };
-      const data = await addComment(postId, trimmed, parentId, request.current.id);
-      request.current = null;
+      const id = retryId || crypto.randomUUID();
+      setText(text, id);
+      const data = await addComment(postId, trimmed, parentId, id);
       const newComment = data.comment;
-      setComments((prev) => [...prev, newComment]);
+      setComments(prev => [...prev.filter(c => c._id !== newComment._id), newComment]);
       setText('');
       setFeedbackMsg({ type: 'success', text: parentId ? 'Reply posted!' : 'Comment posted!' });
-      if (onCommentCountChange) {
+      if (error) handleRetry();
+      if (onCommentCountChange && !comments.some(row => row._id === newComment._id)) {
         onCommentCountChange((prev) => prev + 1);
       }
     } catch (err) {
@@ -178,7 +181,7 @@ const CommentSection = ({ postId, isOpen, onCommentCountChange, parentId, onCanc
             </span>
             <button
               type="submit"
-              disabled={submitting || !text.trim() || text.length > 300}
+              disabled={loading || submitting || !text.trim() || text.length > 300}
               className="btn-primary-sm btn-submit-comment"
               aria-label={parentId ? 'Submit reply' : 'Submit comment'}
             >
@@ -203,21 +206,7 @@ const CommentSection = ({ postId, isOpen, onCommentCountChange, parentId, onCanc
 
       {/* ── Comment List ─────────────────────── */}
       {loading ? (
-        <div className="comments-loading" role="status" aria-label="Loading comments">
-          <svg
-            className="spinner"
-            width="20"
-            height="20"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="var(--green)"
-            strokeWidth="2.5"
-            aria-hidden="true"
-          >
-            <circle cx="12" cy="12" r="10" strokeDasharray="31.4 31.4" strokeLinecap="round" />
-          </svg>
-          <span>Loading comments…</span>
-        </div>
+        <Skeleton compact />
       ) : error ? (
         <div className="comments-error" role="alert">
           <p>⚠️ {error}</p>
@@ -248,7 +237,9 @@ const CommentSection = ({ postId, isOpen, onCommentCountChange, parentId, onCanc
                 .slice(0, 2) || '?';
 
             return (
-              <div key={comment._id} className="comment-item">
+              <div key={comment._id} className="comment-item" tabIndex={-1}
+                ref={node => { if (node && target?.id === comment._id && !node.dataset.visited) { node.dataset.visited = 'true'; node.focus(); } }}
+                data-highlight={target?.id === comment._id}>
                 <div className="comment-avatar-link">
                   {authorAvatar ? (
                     <img src={authorAvatar} alt="" className="comment-avatar-img" />
@@ -313,7 +304,7 @@ const CommentSection = ({ postId, isOpen, onCommentCountChange, parentId, onCanc
                       onClick={() => setThread(thread === comment._id ? null : comment._id)}>
                       {thread === comment._id ? 'Hide replies' : 'Reply'} ({comment.replyCount})
                     </button>
-                    {thread === comment._id && <CommentSection postId={postId} isOpen parentId={thread}
+                    {thread === comment._id && <CommentSection target={target} postId={postId} isOpen parentId={thread}
                       onCancel={() => {
                         setThread(null);
                         document.getElementById('reply-' + comment._id)?.focus();

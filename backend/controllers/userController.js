@@ -101,7 +101,15 @@ const deleteUserProfile = async (req, res) => {
       return res.status(404).json({ message: 'User not found' });
     }
 
-    await User.findByIdAndDelete(req.user.id);
+    // Fail closed if a delete is interrupted. A marker contains no profile or credentials.
+    const DeletedMember = require('../models/DeletedMember');
+    await DeletedMember.updateOne({ _id: user._id }, { $setOnInsert: { _id: user._id } }, { upsert: true });
+    try {
+      await User.findByIdAndDelete(req.user.id);
+    } catch (error) {
+      if (await User.exists({ _id: user._id })) await DeletedMember.deleteOne({ _id: user._id });
+      throw error;
+    }
 
     res.status(200).json({
       success: true,

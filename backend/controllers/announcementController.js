@@ -3,8 +3,11 @@ const mongoose = require('mongoose');
 const projection = 'title body createdAt updatedAt __v';
 
 async function list(req, res) {
-  const announcements = await Announcement.find().sort({ _id: -1 }).select(projection).lean();
-  res.json({ announcements });
+  const { cursor } = req.query;
+  if (cursor && !mongoose.isObjectIdOrHexString(cursor)) return res.status(400).json({ message: 'Invalid cursor.' });
+  const rows = await Announcement.find(cursor ? { _id: { $lt: cursor } } : {})
+    .sort({ _id: -1 }).limit(6).select(projection).lean();
+  res.json({ announcements: rows.slice(0,5), nextCursor: rows.length > 5 ? rows[4]._id : null });
 }
 
 async function publish(req, res) {

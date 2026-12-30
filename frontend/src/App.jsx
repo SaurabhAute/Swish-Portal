@@ -14,9 +14,13 @@ import ApproveLogin from './pages/ApproveLogin';
 import './index.css';
 import Explore from './pages/Explore';
 import AdminRoute from './routes/AdminRoute';
-import AdminDashboard from './pages/AdminDashboard';
+import { lazy, Suspense } from 'react';
 
+import Discovery from './pages/Discovery';
+import './styles/discovery.css';
 import Home from './pages/Home';
+
+const AdminDashboard = lazy(() => import('./pages/AdminDashboard'));
 
 function HomeRoute() {
   const { isAuthenticated, loading } = useAuth();
@@ -41,6 +45,9 @@ function App() {
 
           {/* Protected Routes */}
           <Route element={<ProtectedRoute />}>
+            <Route path="/posts/:postId" element={<Discovery />} />
+            <Route path="/hashtags/:tag" element={<Discovery />} />
+            <Route path="/search" element={<Discovery />} />
             <Route path="/explore" element={<Explore />} />
             <Route path="/dashboard" element={<Feed />} />
             <Route path="/create" element={<PostUpload />} />
@@ -50,7 +57,7 @@ function App() {
 
           {/* Admin Only Routes */}
           <Route element={<AdminRoute />}>
-            <Route path="/admin" element={<AdminDashboard />} />
+            <Route path="/admin" element={<Suspense fallback={<p role="status">Loading dashboard…</p>}><AdminDashboard /></Suspense>} />
           </Route>
 
           <Route

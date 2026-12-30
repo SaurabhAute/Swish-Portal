@@ -1,4 +1,23 @@
-# Handoff Documentation — Posts & Feed (Person 2)
+# Final application handoff
+
+Use the [current evaluation documents](README.md#final-evaluation) before the historical notes below. Identity and hosting remain with the assigned teammate. The final branch adds no required environment variables. Use npm ci, then follow the [verification commands](docs/final/TESTING-REPORT.md). Browser tooling installation is recorded in the Run 2 section.
+
+## Changes and compatibility
+
+The Post model adds revision, editedAt and normalized tags. Older posts read as revision zero. SavedPost has unique user/post and user/descending-ID indexes. New post indexes support tags, author order and timestamp ties. DeletedMember stores only previously removed IDs for visibility. Notification adds reply. Existing alerts still render. Account restrictions override links, saves and restoration. Muting allows deliberate profile, saved and single-post reads while suppressing normal discovery and alerts. See the [schema](docs/final/DATABASE-SCHEMA.md) and [request flow](docs/final/ARCHITECTURE.md).
+
+## Legacy runbook
+
+1. Obtain data-owner approval before writes. Use a backed-up, isolated copy first. Connect Mongoose to the intended database with automatic schema creation and indexing disabled for inspection. Import backend/scripts/legacy.js. It does not connect or execute by itself.
+2. Call inventory(), migrate() and backfill() with default arguments to count legacy references and missing tags without writes. Never follow an arbitrary stored URL. Securely export authorized originals separately.
+3. Rehearse with node tests/final.test.js from backend. For approved migration provide migrate({ apply: true, source, journal, provider }). Source takes a post ID and returns bytes and mime from the verified offline export. Journal must durably record each original and replacement in access-controlled storage before updating MongoDB. Provider implements store and download, defaulting to the existing image service.
+4. Processing rejects oversized or undecodable inputs, checks replacement bytes, then compares original fields before updating. Inspect failed IDs privately. Correct missing exports or provider transformations and repeat. Already protected rows are skipped. Backfill(true) updates only missing tags on unchanged captions. Validate counts, sample searches and authorized and denied reads.
+5. For rollback compare each journaled replacement with the current row. Restore only imageUrl and imagePublicId from the matching original under that condition. Escalate mismatches. Restoring a public URL restores its previous exposure. Recover tag fields from the backup only if captions have not changed.
+6. Treat cleanup separately. Reconcile provider inventory against current post references, interrupted writes and journal records. Retain originals through the rollback window. Require separate approval before removing assets or invalidating public URLs. No live migration, tag backfill or cleanup occurred in this run.
+
+---
+
+## Historical Handoff Documentation — Posts & Feed (Person 2)
 
 Welcome to the Swish codebase! This handoff document summarizes the state of the project at the completion of the **Posts & Feed** slice (Person 2), detailing what was built, how to run and test it, known notes, and extension points for **Person 3 (Engagement: likes, comments, follow)** and **Person 4 (Explore & Admin Moderation)**.
 

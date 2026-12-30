@@ -2,6 +2,18 @@
 
 Swish is a private social sharing platform built for campus communities.
 
+## Final evaluation
+
+Students and faculty can publish campus photos, manage profiles, follow members, discuss posts and report problems. Administrators review reports and manage safety. The public landing page remains at /. Signed-in navigation uses /dashboard, /create, /profile, /profile/:id, /explore, /search?q=library, /hashtags/:tag and /posts/:postId. Administrators use /admin.
+
+The final version adds private Saved posts, individual post pages, Copy link, unified search, hashtags, caption editing, interactive reply alerts, motion-aware skeletons and improved Explore. It retains the Newsprint interface. The signed-in API checks visibility independently of link possession. Only new protected uploads have the private media guarantee.
+
+Start with Node 22 and npm ci in backend and frontend separately. Use the local environment section below, then npm run dev in each directory. Do not commit local .env files. Run npm test in backend and npm run lint plus npm run build in frontend. Browser setup and migration guidance are in [HANDOFF](HANDOFF.md). Historical slice notes below describe earlier stages. Consult these current references first.
+
+- [SRS coverage](docs/final/SRS-TRACEABILITY.md), [acceptance](docs/final/ACCEPTANCE-TESTS.md) and [demo](docs/final/DEMO-GUIDE.md)
+- [Architecture](docs/final/ARCHITECTURE.md), [API](docs/final/API-DOCUMENTATION.md) and [database](docs/final/DATABASE-SCHEMA.md)
+- [Testing](docs/final/TESTING-REPORT.md), [performance](docs/final/PERFORMANCE-REPORT.md), [limitations](docs/final/KNOWN-LIMITATIONS.md) and [screenshots](docs/final/screenshots/)
+
 ---
 
 ## Architecture & Conventions

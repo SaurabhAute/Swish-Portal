@@ -1,5 +1,5 @@
 const { engagement } = require('../utils/activeUsers');
-const { fields, publicUser, summary, nameFilter, userLimit } = require('../utils/publicUser');
+const { fields, publicUser, nameFilter, userLimit } = require('../utils/publicUser');
 
 const Post = require('../models/Post');
 const User = require('../models/User');
@@ -13,8 +13,8 @@ const getTrendingPosts = async (req, res) => {
     const candidateLimit = Math.min(Math.max(limit * 3, 40), 80);
 
     const posts = await Post.find({ authorId: req.visibility.feed, isRemoved: { $ne: true } })
-      .select('imageUrl caption likes commentCount createdAt authorId')
-      .sort({ createdAt: -1 })
+      .select('imageUrl caption tags revision editedAt likes commentCount createdAt authorId')
+      .sort({ createdAt: -1, _id: -1 })
       .limit(candidateLimit)
       .populate({
         path: 'authorId',
@@ -28,30 +28,14 @@ const getTrendingPosts = async (req, res) => {
     await engagement(posts, req.visibility);
     const trending = posts.filter(post => post.authorId)
       .sort((a, b) => {
-        const scoreA = (a.likes?.length || 0) * 2 +
+        const scoreA = a.commentCount * 3 + (a.likes?.length || 0) * 2 +
           Math.max(0, 24 - (Date.now() - new Date(a.createdAt).getTime()) / 3600000);
-        const scoreB = (b.likes?.length || 0) * 2 +
+        const scoreB = b.commentCount * 3 + (b.likes?.length || 0) * 2 +
           Math.max(0, 24 - (Date.now() - new Date(b.createdAt).getTime()) / 3600000);
         return scoreB - scoreA;
       })
       .slice(0, limit)
-      .map((post) => {
-        const author = post.authorId;
-        const likes = post.likes || [];
-
-        return {
-          _id: post._id,
-          imageUrl: post.imageUrl,
-          caption: post.caption,
-          likeCount: likes.length,
-          commentCount: post.commentCount || 0,
-          likedByMe: likes.some(
-            (id) => id.toString() === currentUserId.toString()
-          ),
-          createdAt: post.createdAt,
-          author: summary(author),
-        };
-      });
+      .map(post => require('./postController').formatPost(post, currentUserId));
 
     res.status(200).json({ success: true, posts: trending });
   } catch (error) {
@@ -68,7 +52,7 @@ const getSuggestedUsers = async (req, res) => {
     const limit = userLimit(req.query.limit);
 
     const query = {
-      _id: { ...req.visibility.people, $ne: currentUserId },
+      _id: { ...req.visibility.feed, $ne: currentUserId },
     };
 
     Object.assign(query, nameFilter(search));
